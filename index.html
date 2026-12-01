@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ripplewick: a lantern puzzle about ripples that meet</title>
+<meta name="description" content="Ring bells on a winter lake. A lantern lights only where two ripples meet on the same beat. An original puzzle game.">
+<meta property="og:title" content="Ripplewick">
+<meta property="og:description" content="A lantern lights only where two ripples meet on the same beat.">
+<meta property="og:image" content="assets/thumbnail.png">
+<meta name="theme-color" content="#070d1f">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- Title -->
+  <section id="screen-title" class="screen active" aria-label="Title">
+    <canvas id="title-canvas" aria-hidden="true"></canvas>
+    <div class="title-wrap">
+      <h1 class="logo">Ripplewick</h1>
+      <p class="tagline">A lantern lights only where two ripples meet.</p>
+      <div class="title-buttons">
+        <button id="btn-begin" class="btn primary">Begin the night</button>
+        <button id="btn-chapters" class="btn ghost">Chapters</button>
+        <button id="btn-credits" class="btn ghost small">Credits</button>
+      </div>
+      <p class="hint-sound">Best with sound on.</p>
+    </div>
+  </section>
+
+  <!-- Story card -->
+  <section id="screen-story" class="screen" aria-label="Story">
+    <div class="story-card">
+      <p class="story-kicker" id="story-kicker"></p>
+      <h2 id="story-title"></h2>
+      <div id="story-body"></div>
+      <button id="btn-story-next" class="btn primary">Continue</button>
+    </div>
+  </section>
+
+  <!-- Chapter select -->
+  <section id="screen-chapters" class="screen" aria-label="Chapters">
+    <header class="bar">
+      <button class="icon-btn" id="btn-chapters-back" aria-label="Back">&#8592;</button>
+      <h2>Chapters</h2>
+      <span class="spacer"></span>
+    </header>
+    <div id="chapter-list"></div>
+  </section>
+
+  <!-- Game -->
+  <section id="screen-game" class="screen" aria-label="Puzzle">
+    <header class="bar">
+      <button class="icon-btn" id="btn-menu" aria-label="Chapters">&#9776;</button>
+      <div class="level-title">
+        <span id="level-chapter"></span>
+        <strong id="level-name"></strong>
+      </div>
+      <div class="right-btns">
+        <button class="icon-btn" id="btn-help" aria-label="How to play">?</button>
+        <button class="icon-btn" id="btn-sound" aria-label="Sound">&#9835;</button>
+      </div>
+    </header>
+    <div id="board-wrap">
+      <canvas id="board" aria-label="Lake board"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <footer id="controls">
+      <div id="tray" aria-label="Bells to place"></div>
+      <div class="actions">
+        <button class="btn ghost small" id="btn-undo" title="Undo (Z)">Undo</button>
+        <button class="btn ghost small" id="btn-reset" title="Clear (C)">Clear</button>
+        <button class="btn ghost small" id="btn-hint" title="Hint (H)">Hint</button>
+        <button class="btn primary ring" id="btn-ring" title="Ring (Space)">Ring the bells</button>
+      </div>
+    </footer>
+    <div id="help" class="hidden" role="dialog" aria-label="How to play">
+      <div class="result-card help-card">
+        <h3>How to play</h3>
+        <ul class="legend">
+          <li><span class="sw bell"></span><span><b>Bells.</b> Drag each bell onto open water. Its number is how many beats its ripple travels.</span></li>
+          <li><span class="sw lantern"></span><span><b>Lanterns</b> light only when two ripples arrive on the same beat.</span></li>
+          <li><span class="sw great"></span><span><b>The Great Lantern</b> needs three ripples on the same beat.</span></li>
+          <li><span class="sw owl"></span><span><b>Owls</b> must not be touched by any ripple.</span></li>
+          <li><span class="sw reed"></span><span><b>Reeds</b> cost two beats to cross. <b>Rocks</b> block ripples.</span></li>
+          <li><span class="sw fixed"></span><span><b>Silver bells</b> are fixed in place.</span></li>
+        </ul>
+        <p class="keys">Tap a bell on the lake to see the beat its ripple reaches each square. Keys: Space ring, Z undo, C clear, H hint.</p>
+        <div class="result-buttons"><button class="btn primary" id="btn-help-close">Got it</button></div>
+      </div>
+    </div>
+    <div id="result" class="hidden">
+      <div class="result-card">
+        <h3 id="result-title"></h3>
+        <p id="result-text"></p>
+        <div class="result-buttons">
+          <button class="btn ghost" id="btn-retry">Try again</button>
+          <button class="btn primary" id="btn-next">Next</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Credits -->
+  <section id="screen-credits" class="screen" aria-label="Credits">
+    <div class="story-card credits">
+      <h2>Ripplewick</h2>
+      <p><strong>Lead developer: Khozhijon.</strong> I led the project from idea to submission and directed an AI pair-programmer (Claude Code) that helped write the code, which I reviewed and tested.</p>
+      <h4>AI tools</h4>
+      <ul>
+        <li>Claude Code (Anthropic): game code, level solver and level generator.</li>
+        <li id="credit-music">Music: a slow generative pad written in code.</li>
+        <li>Bells, glass, owls and water: synthesised live in the browser with the Web Audio API, tuned to the puzzle.</li>
+      </ul>
+      <h4>How the puzzles were made</h4>
+      <p>Every level was checked by a solver that tries every possible bell placement. Each one has exactly one answer.</p>
+      <h4>Content</h4>
+      <p>No flashing lights. No text-to-speech of real people. All art is drawn in code.</p>
+      <button id="btn-credits-back" class="btn primary">Back</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
