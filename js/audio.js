@@ -43,7 +43,14 @@ export class Sound {
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = (this.ctx = new AC());
+    this.init(new AC());
+  }
+
+  // Builds the mixer on any context. With { offlineDur } it targets an
+  // OfflineAudioContext (used to render the gameplay video's soundtrack).
+  async init(ctx, { offlineDur = 0 } = {}) {
+    this.ctx = ctx;
+    this.offlineDur = offlineDur;
     this.master = ctx.createGain();
     this.master.gain.value = 0.9;
     // gentle lake reverb from a generated impulse response
@@ -66,7 +73,25 @@ export class Sound {
     comp.connect(this.master);
     this.master.connect(ctx.destination);
     this.startWater();
-    this.startMusic();
+    if (offlineDur) await this.startMusicOffline();
+    else this.startMusic();
+  }
+
+  async startMusicOffline() {
+    if (!MUSIC_URL) {
+      this.startPad();
+      return;
+    }
+    const data = await (await fetch(MUSIC_URL)).arrayBuffer();
+    const buf = await this.ctx.decodeAudioData(data);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.5;
+    src.connect(g);
+    g.connect(this.musicBus);
+    src.start(0);
   }
 
   makeImpulse(seconds, decay) {
@@ -146,8 +171,8 @@ export class Sound {
       [130.81, 196.0, 261.63, 329.63],
     ];
     let n = 0;
-    const play = () => {
-      const t = ctx.currentTime;
+    const play = (at) => {
+      const t = at ?? ctx.currentTime;
       const chord = chords[n++ % chords.length];
       chord.forEach((f, i) => {
         const o = ctx.createOscillator();
@@ -169,6 +194,10 @@ export class Sound {
         o.stop(t + 10);
       });
     };
+    if (this.offlineDur) {
+      for (let at = 0; at < this.offlineDur; at += 8) play(at);
+      return;
+    }
     play();
     this.padTimer = setInterval(play, 8000);
   }
@@ -336,10 +365,10 @@ export class Sound {
   }
 
   // placing a bell on the water
-  plop(k = 3) {
+  plop(k = 3, when = 0) {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + when;
     const o = ctx.createOscillator();
     o.type = 'sine';
     o.frequency.setValueAtTime(420 + (6 - k) * 40, t);
@@ -353,10 +382,10 @@ export class Sound {
     o.stop(t + 0.2);
   }
 
-  pick() {
+  pick(when = 0) {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + when;
     const o = ctx.createOscillator();
     o.type = 'triangle';
     o.frequency.setValueAtTime(900, t);
@@ -371,8 +400,8 @@ export class Sound {
   }
 
   // all lanterns lit: rising arpeggio
-  fanfare() {
-    [7, 5, 4, 3, 2, 1].forEach((k, i) => this.bell(k, i * 0.11, 0.32));
-    this.glass([2, 4, 1], 0.75);
+  fanfare(when = 0) {
+    [7, 5, 4, 3, 2, 1].forEach((k, i) => this.bell(k, when + i * 0.11, 0.32));
+    this.glass([2, 4, 1], when + 0.75);
   }
 }

@@ -1360,6 +1360,7 @@ window.__rw = {
   },
   loadLevel,
   sound,
+  Sound,
   place: placeBell,
   ring,
   solve() {
