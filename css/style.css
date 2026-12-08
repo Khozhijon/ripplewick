@@ -101,7 +101,7 @@ html, body {
 .level-title strong { font: 400 22px var(--serif); }
 
 /* Chapters */
-#chapter-list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(170, 195, 255, 0.28) transparent; padding: 8px 16px 30px; display: grid; gap: 14px; max-width: 640px; width: 100%; margin: 0 auto; }
+#chapter-list { overflow-y: auto; scrollbar-width: none; padding: 8px 16px 30px; display: grid; gap: 14px; max-width: 640px; width: 100%; margin: 0 auto; }
 .chapter {
   border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px;
   background: rgba(16, 26, 58, 0.7);
@@ -138,7 +138,7 @@ html, body {
   transition: transform 0.15s ease, box-shadow 0.2s, opacity 0.2s;
   touch-action: none;
 }
-.tray-bell svg { width: 40px; height: 40px; pointer-events: none; }
+.tray-bell svg { width: 40px; height: 40px; pointer-events: none; transform: scale(var(--bell, 1)); }
 .tray-bell .k {
   position: absolute; right: 5px; bottom: 4px; min-width: 20px; height: 20px; border-radius: 10px;
   background: #0b1430; border: 1px solid rgba(255, 207, 115, 0.6); color: var(--gold);
@@ -202,3 +202,23 @@ html, body {
 #ending-lines p { font: 400 18px/1.5 var(--serif); margin: 0 0 8px; animation: fade 1.4s ease; }
 #ending-lines p.voice { font-style: italic; color: #ffe2a8; }
 #btn-ending-back.hidden { visibility: hidden; display: inline-block; }
+.assist { display: flex; gap: 9px; justify-content: center; align-items: center; font-size: 14px; color: var(--ink); margin-bottom: 8px; cursor: pointer; }
+.assist input { width: 17px; height: 17px; accent-color: #ffcf73; }
+#help .help-card { max-height: 100%; overflow-y: auto; }
+
+/* wide and short (a phone on its side, a small embed): controls move beside the lake */
+@media (min-aspect-ratio: 5/4) and (max-height: 600px) {
+  #screen-game.active { display: grid; grid-template-columns: minmax(0, 1fr) 184px; grid-template-rows: auto minmax(0, 1fr); }
+  #screen-game .bar { grid-column: 1 / -1; padding-top: 6px; padding-bottom: 2px; }
+  #screen-game .bar .icon-btn { width: 36px; height: 36px; }
+  #board-wrap { grid-column: 1; grid-row: 2; height: 100%; }
+  #controls { grid-column: 2; grid-row: 2; justify-content: center; padding: 6px 10px 10px 4px; gap: 8px; }
+  #tray { min-height: 0; gap: 6px; }
+  .tray-bell { width: 52px; height: 52px; }
+  .tray-bell svg { width: 32px; height: 32px; }
+  .actions { gap: 6px; }
+  .btn.ring { width: 100%; padding: 11px 8px; }
+  #result { justify-content: flex-end; align-items: center; }
+  #result .result-card { max-width: 230px; padding: 12px; }
+  .result-card .legend li { font-size: 13px; }
+}

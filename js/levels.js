@@ -14,7 +14,7 @@ export const CHAPTERS = [
   },
   {
     "id": "marens-bells",
-    "title": "Maren's Bells"
+    "title": "Bram's Bells"
   },
   {
     "id": "great-lantern",
@@ -820,7 +820,7 @@ export const LEVELS = [
  {
   "id": "marens-bells-6",
   "chapter": "marens-bells",
-  "name": "What She Knew",
+  "name": "What He Knew",
   "map": [
    "L..L...",
    "L~.....",

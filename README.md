@@ -4,7 +4,7 @@
 
 Play in your browser: https://khozhijon.github.io/ripplewick/
 
-Every winter the fishing boats of Ripplewick come home after dark, steering by lanterns that float on the lake. Old Maren has rung the lake bells for fifty years. Tonight her hands shake too much to hold the rope, so she gives it to you.
+Every winter the fishing boats of Ripplewick come home after dark, steering by lanterns that float on the lake. Old Bram has rung the lake bells for fifty years. Tonight his hands shake too much to hold the rope, so he gives it to you.
 
 ## How to play
 
@@ -22,6 +22,7 @@ Lead developer: Khozhijon. I led the project from idea to submission and directe
 
 - Code, art drawn in code, level solver and generator: written with Claude Code (Anthropic).
 - Sound: the music, bells, glass, owls and water are synthesised live with the Web Audio API.
+- Old Bram's voice: Chatterbox TTS default voice (Resemble AI, MIT licence), a synthesised voice.
 - Gameplay video narration: Chatterbox TTS default voice (Resemble AI, MIT licence), a synthesised voice.
 
 Made for the Chroma Awards Season 2, Game Division (Puzzle & Strategy).

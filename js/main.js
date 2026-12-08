@@ -15,7 +15,7 @@ const sound = new Sound();
 
 // ---------- save ----------
 const save = (() => {
-  let s = { done: {}, music: true, sfx: true, seenStory: {} };
+  let s = { done: {}, music: true, sfx: true, assist: false, seenStory: {} };
   try {
     s = { ...s, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') };
   } catch {}
@@ -88,12 +88,13 @@ function resize() {
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   if (G.lv) {
-    const top = 34; // room for the beat counter
-    const bottom = 46; // room for coaching tips
+    const top = H < 420 ? 20 : 34; // room for the beat counter
+    const bottom = H < 420 ? 14 : 46; // room for coaching tips
     // never below 8px: a collapsed window mid-resize must not give negative radii
     S = Math.max(8, Math.floor(Math.min((W - 28) / G.lv.w, (H - top - bottom) / G.lv.h, 96)));
     OX = Math.round((W - S * G.lv.w) / 2);
     OY = Math.round(top + (H - top - bottom - S * G.lv.h) / 2);
+    if (r.width) scene.board = { x0: r.left + OX - 12, x1: r.left + OX + G.lv.w * S + 12, y0: r.top + OY - 12, y1: r.top + OY + G.lv.h * S + 12 };
   }
 }
 window.addEventListener('resize', resize);
@@ -124,7 +125,9 @@ function loadLevel(i, { story = true } = {}) {
   const def = LEVELS[i];
   const firstOfChapter = i === 0 || LEVELS[i - 1].chapter !== def.chapter;
   if (story && firstOfChapter && !save.get().seenStory[def.chapter]) {
-    const seq = i === 0 && !save.get().seenStory.prologue ? ['prologue', def.chapter] : [def.chapter];
+    const seq = i === 0 && !save.get().seenStory.prologue ? ['prologue'] : [def.chapter];
+    // the first lake teaches itself: no second card between the prologue and the first move
+    if (seq[0] === 'prologue') save.get().seenStory['first-light'] = true;
     playStory(seq, () => loadLevel(i, { story: false }));
     return;
   }
@@ -185,9 +188,11 @@ function playStory(keys, done) {
   }
   show('screen-story');
   setPlace(key === 'prologue' ? 'title' : key);
-  if (st.body.some((l) => l.voice)) sound.maren();
+  const spoken = st.body.find((l) => l.voice);
+  if (spoken) sound.voice(spoken.key);
   $('#btn-story-next').onclick = () => {
     sound.unlock();
+    sound.hush();
     save.get().seenStory[key] = true;
     save.put();
     if (keys.length > 1) playStory(keys.slice(1), done);
@@ -206,6 +211,7 @@ function renderTray() {
     const b = document.createElement('button');
     b.className = 'tray-bell' + (t.placed !== null ? ' used' : '') + (G.selected === i ? ' selected' : '');
     b.style.setProperty('--c', t.color);
+    b.style.setProperty('--bell', String(0.7 + 0.075 * Math.min(t.k, 6)));
     b.innerHTML = `${BELL_SVG}<span class="k" style="border-color:${t.color};color:${t.color}">${t.k}</span>`;
     b.setAttribute('aria-label', `Bell of strength ${t.k}${t.placed !== null ? ', placed' : ''}`);
     b.addEventListener('pointerdown', (e) => trayDown(e, i));
@@ -385,7 +391,8 @@ function ringTick(now) {
     if (r.fired.has(i) || t < e.beat) return;
     r.fired.add(i);
     if (e.type === 'lit') burst(e.l.x, e.l.y, '#ffd27a', 26);
-    if (e.type === 'owl') e.o.flyStart = now;
+    if (e.type === 'owl')
+      r.ev.owls.forEach((o) => (o.flyStart ??= o === e.o ? now : now + 120 + Math.abs(o.x - e.o.x) * 70 + Math.abs(o.y - e.o.y) * 70));
     if (e.type === 'miss') e.l.missAt = now;
   });
   if (!r.done && t * BEAT >= r.duration) {
@@ -411,12 +418,18 @@ function finishRing() {
     scene.set(def.chapter, solvedIn(def.chapter));
     scene.boat();
     title.textContent = ev.lanterns.length > 1 ? 'Every lantern is lit' : 'The lantern is lit';
-    const lines = ['The water remembers your bells.', 'A boat turns toward the light.', 'Somewhere a door opens.', 'Maren nods without looking up.', 'The lake holds its breath, then glows.'];
+    const lines = ['The water remembers your bells.', 'A boat turns toward the light.', 'A window lights up in the village.', 'Bram nods without looking up.', 'The lake holds its breath, then glows.'];
     text.textContent = G.hintsUsed ? `Solved with ${G.hintsUsed} hint${G.hintsUsed > 1 ? 's' : ''}.` : lines[G.index % lines.length];
     next.style.display = '';
     retry.style.display = 'none';
     next.textContent = G.index === LEVELS.length - 1 ? 'Dawn' : 'Next';
     for (const l of ev.lanterns) burst(l.x, l.y, '#ffe9b0', 14);
+    if (G.index === LEVELS.length - 1) {
+      const lv = G.lv;
+      for (let y = 0; y < lv.h; y++)
+        for (let x = 0; x < lv.w; x++)
+          if (tileAt(lv, x, y) !== '#') setTimeout(() => G.lv === lv && burst(x, y, '#ffd27a', 5), 90 * (x + y));
+    }
   } else {
     title.textContent = 'Not yet';
     text.textContent = explain(ev);
@@ -641,12 +654,15 @@ function drawWater(now) {
 }
 
 function drawRock(x, y) {
-  const [cx, cy] = cellCenter(x, y);
+  let [cx, cy] = cellCenter(x, y);
+  const size = 0.78 + hash(x, y, 20) * 0.24;
+  cx += (hash(x, y, 21) - 0.5) * S * 0.1;
+  cy += (hash(x, y, 22) - 0.5) * S * 0.08;
   const n = 9;
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const r = S * (0.44 + hash(x, y, i) * 0.1);
+    const r = S * (0.44 + hash(x, y, i) * 0.1) * size;
     const px = cx + Math.cos(a) * r;
     const py = cy + Math.sin(a) * r * 0.92;
     if (i === 0) ctx.moveTo(px, py);
@@ -677,6 +693,28 @@ function drawRock(x, y) {
   ctx.beginPath();
   ctx.ellipse(cx, cy + S * 0.36, S * 0.42, S * 0.08, 0, 0, Math.PI);
   ctx.stroke();
+  // some islands carry a snowy pine
+  if (hash(x, y, 23) > 0.62) {
+    const px = cx + (hash(x, y, 24) - 0.5) * S * 0.3;
+    const base = cy - S * 0.08;
+    const tall = S * (0.38 + hash(x, y, 25) * 0.18);
+    for (let k = 0; k < 3; k++) {
+      const top = base - tall + k * tall * 0.24;
+      const half = tall * (0.16 + k * 0.08);
+      ctx.fillStyle = '#12261f';
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px + half, top + tall * 0.4);
+      ctx.lineTo(px - half, top + tall * 0.4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(222,234,255,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px + half * 0.42, top + tall * 0.17);
+      ctx.lineTo(px - half * 0.42, top + tall * 0.17);
+      ctx.fill();
+    }
+  }
 }
 
 function drawReeds(x, y, now) {
@@ -837,7 +875,7 @@ function drawOwl(x, y, now, evO) {
   ctx.ellipse(cx, cy + S * 0.44, S * 0.2, S * 0.05, 0, 0, Math.PI * 2);
   ctx.fill();
   let fly = 0;
-  if (evO && evO.flyStart) fly = Math.min(1.6, (now - evO.flyStart) / 1000);
+  if (evO && evO.flyStart) fly = Math.max(0, Math.min(1.6, (now - evO.flyStart) / 1000));
   const awake = fly > 0;
   cy -= fly * fly * S * 1.2;
   cx += fly * S * 0.5;
@@ -915,7 +953,7 @@ function drawOwl(x, y, now, evO) {
 }
 
 function drawBell(px, py, k, color, { fixed = false, scale = 1, ghost = false, ringing = 0 } = {}) {
-  const s = S * 0.42 * scale;
+  const s = S * 0.42 * scale * (0.7 + 0.075 * Math.min(k, 6));
   ctx.save();
   ctx.translate(px, py);
   if (ringing) ctx.rotate(Math.sin(ringing * 18) * 0.25 * Math.max(0, 1 - ringing));
@@ -1075,43 +1113,127 @@ function drawHintArea(now) {
   ctx.stroke();
 }
 
+// The wavefront is the real arrival time, smoothed between square centres, so it
+// bends round rocks and drags through reeds exactly as the rules say.
+const WR = 12; // wave pixels per square
+const wave = document.createElement('canvas');
+const wctx = wave.getContext('2d');
+
+function waveTimes(f) {
+  const { w, h, tiles } = G.lv;
+  const out = new Float32Array(w * WR * h * WR).fill(-1);
+  const edge = new Float32Array(w * WR * h * WR); // 0 where a ripple's reach ends, so no hard squares
+  for (let py = 0; py < h * WR; py++)
+    for (let px = 0; px < w * WR; px++) {
+      const u = (px + 0.5) / WR;
+      const v = (py + 0.5) / WR;
+      const own = Math.floor(v) * w + Math.floor(u);
+      if (tiles[own] === '#' || f[own] < 0) continue;
+      const x0 = Math.floor(u - 0.5);
+      const y0 = Math.floor(v - 0.5);
+      let sum = 0;
+      let weight = 0;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const x = x0 + dx;
+        const y = y0 + dy;
+        if (x < 0 || y < 0 || x >= w || y >= h || f[y * w + x] < 0) continue;
+        const k = Math.max(0.001, 1 - Math.abs(u - 0.5 - x)) * Math.max(0.001, 1 - Math.abs(v - 0.5 - y));
+        sum += f[y * w + x] * k;
+        weight += k;
+      }
+      out[py * w * WR + px] = weight ? sum / weight : f[own];
+      const c = Math.max(0, Math.min(1, (weight - 0.5) * 2));
+      edge[py * w * WR + px] = c * c * (3 - 2 * c);
+    }
+  return { at: out, edge };
+}
+
 function drawRipples(now) {
   const r = G.ring;
   if (!r) return;
   const t = r.t ?? 0;
-  r.bells.forEach((b, bi) => {
-    const f = field(b);
-    for (let i = 0; i < f.length; i++) {
-      const d = f[i];
-      if (d < 0 || t < d) continue;
-      const x = i % G.lv.w;
-      const y = (i / G.lv.w) | 0;
-      const age = t - d;
-      const [cx, cy] = cellCenter(x, y);
-      // tint that fades
-      const ta = 0.2 * Math.exp(-age * 1.1);
-      if (ta > 0.01) {
-        ctx.fillStyle = hexA(b.color, ta);
-        roundRect(ctx, OX + x * S + 2, OY + y * S + 2, S - 4, S - 4, S * 0.2);
-        ctx.fill();
-      }
-      // expanding ring
-      if (age < 1.1) {
-        const rad = S * (0.12 + age * 0.62);
-        ctx.strokeStyle = hexA(b.color, 0.85 * (1 - age / 1.1));
-        ctx.lineWidth = Math.max(1.5, S * 0.04 * (1 - age / 1.2));
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      // faint memory of where the ripple reached, with the beat
-      if (r.done && !r.ev.solved && d > 0) {
-        ctx.fillStyle = hexA(b.color, 0.06);
-        roundRect(ctx, OX + x * S + 2, OY + y * S + 2, S - 4, S - 4, S * 0.2);
-        ctx.fill();
-      }
+  const { w, h } = G.lv;
+  const fields = r.bells.map((b) => field(b));
+  if (!r.waves) {
+    r.waves = fields.map(waveTimes);
+    r.rgb = r.bells.map((b) => {
+      const n = parseInt(b.color.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    });
+  }
+  if (wave.width !== w * WR || wave.height !== h * WR) {
+    wave.width = w * WR;
+    wave.height = h * WR;
+  }
+  const img = wctx.createImageData(wave.width, wave.height);
+  const d = img.data;
+  for (let p = 0; p < wave.width * wave.height; p++) {
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let sum = 0;
+    let first = 0;
+    let second = 0;
+    for (let i = 0; i < r.waves.length; i++) {
+      const at = r.waves[i].at[p];
+      if (at < 0) continue;
+      const age = t - at;
+      if (age < -0.4) continue;
+      const crest = Math.exp(-age * age * 22);
+      const echo = Math.exp(-(age - 0.5) * (age - 0.5) * 40) * 0.4;
+      const wash = age > 0 ? 0.16 * Math.exp(-age * 1.2) : 0;
+      const a = (crest * 0.72 + echo * 0.8 + wash * 1.1) * r.waves[i].edge[p];
+      red += r.rgb[i][0] * a;
+      green += r.rgb[i][1] * a;
+      blue += r.rgb[i][2] * a;
+      sum += a;
+      if (crest > first) {
+        second = first;
+        first = crest;
+      } else if (crest > second) second = crest;
     }
-  });
+    if (sum < 0.01) continue;
+    const gold = first * second * 0.8; // two crests in one place at one time
+    const q = p * 4;
+    d[q] = red / sum + (255 - red / sum) * gold;
+    d[q + 1] = green / sum + (190 - green / sum) * gold;
+    d[q + 2] = blue / sum + (70 - blue / sum) * gold;
+    d[q + 3] = Math.min(215, (sum + gold * Math.min(1, sum * 2)) * 215);
+  }
+  wctx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.filter = `blur(${Math.max(1, S * 0.03)}px)`; // ignored where unsupported
+  ctx.drawImage(wave, OX, OY, w * S, h * S);
+  ctx.filter = 'none';
+  // a glint on every square where two ripples arrive on the same beat
+  for (let i = 0; i < w * h; i++) {
+    const beats = fields.map((f) => f[i]).filter((v) => v > 0).sort((a, b) => a - b);
+    for (let n = 1; n < beats.length; n++) {
+      if (beats[n] !== beats[n - 1] || beats[n] === beats[n - 2]) continue;
+      const age = t - beats[n];
+      if (age < 0 || age > 1.4) continue;
+      const [cx, cy] = cellCenter(i % w, (i / w) | 0);
+      const a = Math.sin(Math.min(1, age / 0.25) * Math.PI * 0.5) * (1 - age / 1.4);
+      const len = S * (0.2 + age * 0.18);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, S * 0.55);
+      g.addColorStop(0, `rgba(255,180,70,${0.7 * a})`);
+      g.addColorStop(1, 'rgba(255,180,70,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - S * 0.55, cy - S * 0.55, S * 1.1, S * 1.1);
+      ctx.strokeStyle = `rgba(255,220,140,${0.9 * a})`;
+      ctx.lineWidth = Math.max(1, S * 0.022);
+      ctx.beginPath();
+      ctx.moveTo(cx - len, cy);
+      ctx.lineTo(cx + len, cy);
+      ctx.moveTo(cx, cy - len);
+      ctx.lineTo(cx, cy + len);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawParticles(now) {
@@ -1179,7 +1301,7 @@ function drawBoard(now) {
     const moving = G.drag?.moved ? G.drag.trayIdx : -1;
     const bells = allBells().filter((b) => b.fixed || b.tray !== moving);
     if (shown?.ghost) bells.push(shown);
-    drawChips(bells);
+    if (LEVELS[G.index].chapter === 'first-light' || save.get().assist) drawChips(bells);
   }
   // placement target outline
   if (hoverCell && active && !G.ring) {
@@ -1254,6 +1376,7 @@ requestAnimationFrame(frame);
 let endingTimers = [];
 function playEnding() {
   endingTimers.forEach(clearTimeout);
+  sound.hush();
   const lines = $('#ending-lines');
   lines.innerHTML = '';
   const back = $('#btn-ending-back');
@@ -1270,7 +1393,7 @@ function playEnding() {
       p.textContent = line.text;
       if (line.voice) {
         p.className = 'voice';
-        sound.maren();
+        sound.voice(line.key);
       }
       lines.appendChild(p);
       while (lines.children.length > 2) lines.firstChild.remove();
@@ -1337,6 +1460,11 @@ $('#btn-ending-back').onclick = () => {
 $('#btn-menu').onclick = () => renderChapters();
 $('#btn-ring').onclick = ring;
 $('#btn-help').onclick = () => $('#help').classList.remove('hidden');
+$('#assist').checked = !!save.get().assist;
+$('#assist').onchange = (e) => {
+  save.get().assist = e.target.checked;
+  save.put();
+};
 $('#btn-help-close').onclick = () => $('#help').classList.add('hidden');
 $('#btn-undo').onclick = undo;
 $('#btn-reset').onclick = resetBells;

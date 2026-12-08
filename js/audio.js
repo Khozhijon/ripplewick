@@ -1,5 +1,6 @@
-// Ripplewick audio. Bells, glass, owls and water are synthesised live with the
-// Web Audio API so every note is in tune with the puzzle. An optional AI music bed
+// Ripplewick audio. Bells, glass, owls, water and the score are synthesised live with
+// the Web Audio API so every note is in tune with the puzzle. The old keeper's lines are
+// recorded files made with a synthetic voice (assets/audio/voice/). An optional AI music bed
 // (assets/audio/music.mp3, made with Eleven Music) plays under it when present;
 // otherwise a soft generative pad is used.
 
@@ -46,6 +47,26 @@ const MOODS = {
   'great-lantern': { chords: ['D', 'A', 'Bm', 'G'], level: 0.026, pulse: true, phrases: [[[0, D5], [2, F5], [4, A5]], [[0, E5], [2, A5], [4, B5]], [[0, F5], [2, B5], [4, D6]], [[0, D5], [2, B4], [4, D5], [6, F5]]] },
   dawn: { chords: ['D', 'G', 'A', 'D'], level: 0.034, phrases: [[[0.5, A5], [1.5, F5], [2.5, D6], [4, B5]], [[0.5, B5], [2, D6], [4, A5]], [[0.5, A5], [1.5, B5], [3, D6]], [[0.5, D6], [2, A5], [4, F5], [6, D5]]] },
 };
+
+// One theme runs through the night, a little fuller in every chapter.
+const [Fs4, G5] = [369.99, 783.99];
+const THEME = [
+  [[0.4, F5, 1.4], [1.9, A5, 0.9], [2.9, B5, 0.9], [3.9, A5, 2.2], [6.2, F5, 1.2]],
+  [[0.4, E5, 1.4], [1.9, F5, 0.9], [2.9, D5, 3.2]],
+  [[0.4, F5, 1.4], [1.9, A5, 0.9], [2.9, D6, 1.8], [4.9, B5, 1.2], [6.2, A5, 1.4]],
+  [[0.4, B5, 1.4], [1.9, A5, 0.9], [2.9, F5, 0.9], [3.9, E5, 1.2], [5.2, D5, 2.4]],
+];
+// which instruments each place adds, and how loud the theme is there
+const BAND = {
+  title: { theme: 0.034, harp: 0.018, bass: 0.05 },
+  'first-light': { theme: 0.016, harp: 0, bass: 0 },
+  'owl-isles': { theme: 0.019, harp: 0, bass: 0.05 },
+  reedwater: { theme: 0.022, harp: 0.02, bass: 0.045 },
+  'marens-bells': { theme: 0.03, harp: 0.014, bass: 0.055 },
+  'great-lantern': { theme: 0.036, harp: 0.022, bass: 0.06 },
+  dawn: { theme: 0.05, harp: 0.03, bass: 0.07, high: true },
+};
+const VOICES = ['prologue', 'first-light', 'owl-isles', 'reedwater', 'marens-bells', 'great-lantern', 'ending'];
 
 export class Sound {
   constructor() {
@@ -96,9 +117,24 @@ export class Sound {
     this.sfx.connect(comp);
     this.musicBus.connect(this.ducker);
     this.ducker.connect(comp);
+    // the score's reverb is taken after the music switch, so muting mutes all of it
+    const send = ctx.createGain();
+    send.gain.value = 0.7;
+    this.ducker.connect(send);
+    send.connect(this.verb);
+    this.voiceBus = ctx.createGain();
+    this.voiceBus.gain.value = this.sfxOn ? 1 : 0;
+    this.voiceBus.connect(comp);
+    const room = ctx.createGain();
+    room.gain.value = 0.22;
+    this.voiceBus.connect(room);
+    room.connect(this.verb);
+    this.voices = {};
+    const loading = VOICES.map((key) => this.loadVoice(key));
     comp.connect(this.master);
     this.master.connect(ctx.destination);
     this.startWater();
+    if (offlineDur) await Promise.all(loading);
     if (offlineDur) await this.startMusicOffline();
     else this.startMusic();
   }
@@ -213,10 +249,23 @@ export class Sound {
         o.connect(lp);
         lp.connect(g);
         g.connect(this.musicBus);
-        g.connect(this.verb);
         o.start(t);
         o.stop(t + 10);
+        const twin = ctx.createOscillator();
+        twin.type = o.type;
+        twin.frequency.value = f;
+        twin.detune.value = 9;
+        twin.connect(lp);
+        twin.start(t);
+        twin.stop(t + 10);
       });
+      const band = BAND[name] || BAND.title;
+      if (band.bass) this.low(chord[0] / 2, t, band.bass);
+      if (band.harp) [0, 2, 3, 1, 2, 3].forEach((j, i) => this.pluck(chord[j] * 2, t + 0.9 + i * 1.15, band.harp));
+      for (const [off, f, d] of THEME[n % THEME.length]) {
+        this.flute(f, t + off, d, band.theme);
+        if (band.high) this.celesta(f * 2, t + off, band.theme * 0.35);
+      }
       const phrase = mood.phrases[n % mood.phrases.length];
       for (const [off, f] of phrase) this.celesta(f, t + off, mood.level);
       if (mood.pulse) for (let i = 0; i < 4; i++) this.heart(t + i * 2);
@@ -259,10 +308,75 @@ export class Sound {
       o.connect(lp);
       lp.connect(g);
       g.connect(this.musicBus);
-      g.connect(this.verb);
       o.start(t);
       o.stop(t + d + 0.1);
     }
+  }
+
+  // breathy lead for the theme
+  flute(f, t, d, level) {
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.16);
+    g.gain.linearRampToValueAtTime(level * 0.7, t + d * 0.7);
+    g.gain.linearRampToValueAtTime(0, t + d + 0.35);
+    g.connect(this.musicBus);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 4.6;
+    const vg = ctx.createGain();
+    vg.gain.setValueAtTime(0, t);
+    vg.gain.linearRampToValueAtTime(f * 0.007, t + 0.5);
+    vib.connect(vg);
+    vib.start(t);
+    vib.stop(t + d + 0.4);
+    for (const [mul, a] of [[1, 1], [2, 0.12]]) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = (f / 1) * mul;
+      vg.connect(o.frequency);
+      const h = ctx.createGain();
+      h.gain.value = a;
+      o.connect(h);
+      h.connect(g);
+      o.start(t);
+      o.stop(t + d + 0.4);
+    }
+  }
+
+  pluck(f, t, level) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, t);
+    lp.frequency.exponentialRampToValueAtTime(350, t + 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    o.connect(lp);
+    lp.connect(g);
+    g.connect(this.musicBus);
+    o.start(t);
+    o.stop(t + 1.4);
+  }
+
+  low(f, t, level) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 1.2);
+    g.gain.linearRampToValueAtTime(0, t + 8.4);
+    o.connect(g);
+    g.connect(this.musicBus);
+    o.start(t);
+    o.stop(t + 8.6);
   }
 
   heart(t) {
@@ -289,42 +403,46 @@ export class Sound {
     g.setTargetAtTime(1, t + seconds, 0.7);
   }
 
-  // Maren's theme: a few warm, low notes whenever she speaks.
-  maren(when = 0) {
+  loadVoice(key) {
+    this.voices[key] ||= fetch(`assets/audio/voice/${key}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((data) => new Promise((ok, no) => this.ctx.decodeAudioData(data, ok, no)))
+      .then((buf) => ((this.voices['!' + key] = buf), buf))
+      .catch(() => null);
+    return this.voices[key];
+  }
+
+  // The old keeper says a line; the score steps back while he does.
+  voice(key, when = 0) {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const t0 = ctx.currentTime + when + 0.35;
-    [
-      [0, 293.66, 0.9],
-      [0.55, 369.99, 0.9],
-      [1.1, 329.63, 0.7],
-      [1.6, 220.0, 2.2],
-    ].forEach(([off, f, d]) => {
-      const t = t0 + off;
-      const o = ctx.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      const vib = ctx.createOscillator();
-      vib.frequency.value = 5;
-      const vg = ctx.createGain();
-      vg.gain.value = f * 0.006;
-      vib.connect(vg);
-      vg.connect(o.frequency);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1100;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.08, t + 0.14);
-      g.gain.linearRampToValueAtTime(0.0001, t + d);
-      o.connect(lp);
-      lp.connect(g);
-      g.connect(this.sfx);
-      o.start(t);
-      vib.start(t);
-      o.stop(t + d + 0.1);
-      vib.stop(t + d + 0.1);
-    });
+    const ask = (this.voiceAsk = (this.voiceAsk || 0) + 1);
+    const asked = ctx.currentTime;
+    const play = (buf) => {
+      if (!buf || (!this.offlineDur && ask !== this.voiceAsk)) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.voiceBus);
+      const t = Math.max(ctx.currentTime, asked + when + 0.3);
+      src.start(t);
+      this.speaking = src;
+      this.ducker.gain.setTargetAtTime(0.35, t, 0.15);
+      this.ducker.gain.setTargetAtTime(1, t + buf.duration, 0.8);
+    };
+    if (!this.offlineDur) this.hush(false);
+    const ready = this.voices['!' + key];
+    if (ready) play(ready);
+    else this.loadVoice(key).then(play);
+  }
+
+  hush(forget = true) {
+    if (forget) this.voiceAsk = (this.voiceAsk || 0) + 1;
+    if (!this.speaking) return;
+    try {
+      this.speaking.stop();
+    } catch {}
+    this.speaking = null;
+    this.ducker.gain.setTargetAtTime(1, this.ctx.currentTime, 0.4);
   }
 
   // Dawn: the seven bells climb, then ring together as the boats come in.
@@ -350,6 +468,7 @@ export class Sound {
   setSfx(on) {
     this.sfxOn = on;
     if (this.sfx) this.sfx.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
+    if (this.voiceBus) this.voiceBus.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
   }
 
   bell(k, when = 0, vol = 0.5) {

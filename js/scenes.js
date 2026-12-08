@@ -1,5 +1,5 @@
 // The world around the puzzle, drawn in code on one full-screen canvas behind
-// every screen: a different shore for each chapter, boats coming home, Maren on
+// every screen: a different shore for each chapter, boats coming home, the old keeper on
 // the bank, and the dawn at the end.
 
 const hash = (a, b = 0) => {
@@ -321,8 +321,8 @@ export class Scene {
     }
   }
 
-  // Maren: old, stooped, in a wine-red shawl, leaning on her stick beside a lamp.
-  maren(px, base, s, t) {
+  // Bram: old, stooped, white-bearded, in a patched coat and cap, leaning on his stick.
+  keeper(px, base, s, t) {
     const x = this.x;
     const sway = Math.sin(t * 0.7) * s * 0.012;
     const P = (dx, dy, top = true) => [px + dx * s + (top ? sway : 0), base - dy * s];
@@ -337,24 +337,25 @@ export class Scene {
       x.closePath();
       x.fill();
     };
-    // lamp light on her and the stones
+    // lamp light on him and the stones
     this.glow(px + s * 0.56, base - s * 0.12, s * 0.95, '255,175,85', 0.4 + 0.04 * Math.sin(t * 3));
     // long skirt
     shape('#232a48', [[-0.24, 0, false], [-0.2, 0.3, -0.12, 0.46], [0.14, 0.46], [0.24, 0.24, 0.26, 0, false]]);
-    // shawl over a bent back
-    shape('#6d2f45', [[-0.2, 0.28], [-0.34, 0.62, -0.06, 0.74], [0.12, 0.82, 0.22, 0.66], [0.2, 0.5, 0.3, 0.42], [0.1, 0.36, 0.02, 0.24], [-0.06, 0.34, -0.2, 0.28]]);
-    // head pushed forward, white hair in a bun
+    // coat over a bent back
+    shape('#3d4a63', [[-0.2, 0.28], [-0.34, 0.62, -0.06, 0.74], [0.12, 0.82, 0.22, 0.66], [0.2, 0.5, 0.3, 0.42], [0.1, 0.36, 0.02, 0.24], [-0.06, 0.34, -0.2, 0.28]]);
+    // head pushed forward
     x.fillStyle = '#dcb49a';
     x.beginPath();
     x.arc(...P(0.19, 0.79), s * 0.095, 0, Math.PI * 2);
     x.fill();
-    x.fillStyle = '#e8ebf5';
+    // white beard
+    shape('#e8ebf5', [[0.13, 0.76], [0.14, 0.66, 0.22, 0.62], [0.31, 0.68, 0.27, 0.77], [0.2, 0.73, 0.13, 0.76]]);
+    // wool cap
+    x.fillStyle = '#6d2f45';
     x.beginPath();
-    x.arc(...P(0.16, 0.83), s * 0.095, Math.PI * 0.8, Math.PI * 1.95);
+    x.arc(...P(0.18, 0.835), s * 0.1, Math.PI * 0.92, Math.PI * 2.08);
     x.fill();
-    x.beginPath();
-    x.arc(...P(0.07, 0.85), s * 0.055, 0, Math.PI * 2);
-    x.fill();
+    shape('#4c2031', [[0.07, 0.83], [0.31, 0.84], [0.35, 0.815], [0.07, 0.8]]);
     x.strokeStyle = '#5a3a30';
     x.lineWidth = Math.max(1, s * 0.012);
     x.beginPath();
@@ -363,7 +364,7 @@ export class Scene {
     x.stroke();
     // arm, hand and stick
     x.lineCap = 'round';
-    x.strokeStyle = '#8a3e56';
+    x.strokeStyle = '#4a5876';
     x.lineWidth = s * 0.085;
     x.beginPath();
     x.moveTo(...P(0.1, 0.63));
@@ -379,7 +380,7 @@ export class Scene {
     x.beginPath();
     x.arc(...P(0.36, 0.5), s * 0.035, 0, Math.PI * 2);
     x.fill();
-    // her lamp on the ground
+    // his lamp on the ground
     x.fillStyle = '#ffd58a';
     x.fillRect(px + s * 0.5, base - s * 0.18, s * 0.13, s * 0.16);
     x.fillStyle = '#2a1d16';
@@ -401,6 +402,17 @@ export class Scene {
     x.lineTo(x0, h - 70);
     x.quadraticCurveTo(x0 - side * bw * 0.55, h - 74, x0 - side * bw, h);
     x.fill();
+  }
+
+  // where boat i ties up: either side of the board, or below it on a narrow screen
+  mooring(i, w, h, ly) {
+    const b = this.mode === 'title' ? null : this.board;
+    const size = Math.max(12, Math.min(28, w * 0.022));
+    if (!b) return [w * (0.28 + i * 0.09), ly + 14, size * 0.8];
+    const col = Math.floor(i / 2);
+    const side = i % 2 ? 1 : -1;
+    if (b.x0 > size * 7.5) return [(side < 0 ? b.x0 : b.x1) + side * (size * 1.7 + col * size * 2.1), ly + 20 + col * size * 1.5, size];
+    return [w * (0.12 + i * 0.15), Math.min(h - 30, b.y1 + size * 1.6 + (i % 2) * 8), size * 0.9];
   }
 
   night(w, h, t, now, L) {
@@ -426,24 +438,20 @@ export class Scene {
     this.hills(w, ly, L.land, h * 0.035, 5);
     this.lake(w, h, ly, L.lake[0], L.lake[1], t);
     this.props(L.props, w, h, ly, L.land, t);
-    // boats already brought home, moored along the far shore
+    // boats brought home moor beside the lake you are playing; a new one sails in
+    this.boats = this.boats.filter((b) => now - b.born < 3500);
+    const coming = this.boats.length ? 1 - Math.pow(1 - clamp((now - this.boats[0].born) / 3500), 2) : 1;
     for (let i = 0; i < this.home; i++) {
-      const bx = w * (0.28 + i * 0.075);
-      this.drawBoat(bx, ly + 12 + Math.sin(t * 1.2 + i) * 1.2, Math.max(8, w * 0.009), 0.85);
-    }
-    // a boat answering a lit puzzle sails across
-    this.boats = this.boats.filter((b) => now - b.born < 7000);
-    for (const b of this.boats) {
-      const p = (now - b.born) / 7000;
-      const bx = -60 + (w + 120) * p;
-      this.drawBoat(bx, ly + 26 + Math.sin(t * 2.2) * 2, Math.max(18, w * 0.021), clamp(Math.min(p * 8, (1 - p) * 8)));
+      let [bx, by, size] = this.mooring(i, w, h, ly);
+      if (i === this.home - 1 && coming < 1) bx = (bx < w / 2 ? -60 : w + 60) * (1 - coming) + bx * coming;
+      this.drawBoat(bx, by + Math.sin(t * 1.2 + i) * 1.6, size, 1);
     }
     const wide = w >= 720;
     this.bank(w, h, '#050813', -1);
     if (this.mode !== 'reedwater') this.bank(w, h, '#050813', 1);
     if (wide) {
       const s = Math.min(150, h * 0.2);
-      this.maren(Math.min(90, w * 0.075), h - 50, s, t);
+      this.keeper(Math.min(90, w * 0.075), h - 50, s, t);
     }
     if (this.mode === 'title') this.titleLife(w, h, ly, t, now);
   }
@@ -534,6 +542,6 @@ export class Scene {
     }
     this.bank(w, h, '#0a0a18', -1);
     this.bank(w, h, '#0a0a18', 1);
-    this.maren(Math.max(34, Math.min(130, w * 0.1)), h - 50, Math.max(76, Math.min(180, h * 0.25)), t);
+    this.keeper(Math.max(34, Math.min(130, w * 0.1)), h - 50, Math.max(76, Math.min(180, h * 0.25)), t);
   }
 }
