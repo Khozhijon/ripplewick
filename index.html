@@ -34,6 +34,7 @@
     <div class="story-card">
       <p class="story-kicker" id="story-kicker"></p>
       <h2 id="story-title"></h2>
+      <canvas id="portrait" width="192" height="192" aria-hidden="true" hidden></canvas>
       <div id="story-body"></div>
       <button id="btn-story-next" class="btn primary">Continue</button>
     </div>
@@ -85,7 +86,7 @@
           <li><span class="sw owl"></span><span><b>Owls</b> must not be touched by any ripple.</span></li>
           <li><span class="sw reed"></span><span><b>Reeds</b> cost two beats to cross. <b>Rocks</b> block ripples.</span></li>
           <li><span class="sw fixed"></span><span><b>Silver bells</b> are fixed in place.</span></li>
-          <li><span class="sw chip">2</span><span><b>Coloured numbers</b> under a lantern show the beat each bell's ripple gets there. Chapter one shows them as you place bells.</span></li>
+          <li><span class="sw chip">2</span><span><b>Coloured numbers</b> under a lantern show the beat each bell's ripple gets there. Chapter one shows them as you place bells; later chapters show them after a miss.</span></li>
         </ul>
         <label class="assist"><input type="checkbox" id="assist"> Show these numbers on every lake</label>
         <p class="keys">Tap a bell on the lake to see the beat its ripple reaches each square. Keys: Space ring, Z undo, C clear, H hint.</p>
@@ -124,14 +125,14 @@
       <h4>AI tools</h4>
       <ul>
         <li>Claude Code (Anthropic): game code, art drawn in code, music and sounds written in code, level solver and level generator.</li>
-        <li>Chatterbox TTS (Resemble AI, MIT licence): the voice of the old bell keeper. It is a synthetic voice, not a real person's.</li>
+        <li>Chatterbox TTS (Resemble AI, MIT licence): the voice of the old bell keeper. It is the model's built-in default voice; no one was recorded or cloned.</li>
         <li id="credit-music">Music: a slow generative pad written in code.</li>
         <li>Bells, glass, owls and water: synthesised live in the browser with the Web Audio API, tuned to the puzzle.</li>
       </ul>
       <h4>How the puzzles were made</h4>
       <p>A solver tried every possible bell placement in every level. Each has exactly one answer, and taking away any single bell, reed or owl would change it. A script ranked the candidates by difficulty and picked them; only the first lake is a fixed tutorial.</p>
       <h4>Content</h4>
-      <p>No flashing lights. No voices of real people. All art is drawn in code.</p>
+      <p>No flashing lights. No one was recorded or cloned. All art is drawn in code.</p>
       <button id="btn-credits-back" class="btn primary">Back</button>
     </div>
   </section>

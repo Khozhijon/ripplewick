@@ -49,6 +49,11 @@ export class Scene {
     this.boats.push({ born: performance.now() });
   }
 
+  // the keeper answers what happens on the lake: 'speak', 'win' or 'owl'
+  react(kind) {
+    this.act = { kind, born: performance.now() };
+  }
+
   draw(now) {
     const c = this.c;
     const w = c.clientWidth;
@@ -324,6 +329,12 @@ export class Scene {
   // Bram: old, stooped, white-bearded, in a patched coat and cap, leaning on his stick.
   keeper(px, base, s, t) {
     const x = this.x;
+    const age = this.act ? (performance.now() - this.act.born) / 1000 : 99;
+    const ease = age < 3 ? Math.sin(Math.min(1, age / 0.4) * Math.PI * 0.5) * Math.min(1, (3 - age) / 0.6) : 0;
+    const kind = ease > 0 ? this.act.kind : '';
+    const lift = kind === 'win' ? 0.2 * ease : 0; // raises his stick
+    const nodX = kind === 'owl' ? Math.sin(age * 14) * 0.03 * ease * s : 0; // shakes his head
+    const nodY = kind === 'speak' ? Math.abs(Math.sin(age * 5)) * 0.02 * ease * s : kind === 'win' ? -0.03 * ease * s : 0;
     const sway = Math.sin(t * 0.7) * s * 0.012;
     const P = (dx, dy, top = true) => [px + dx * s + (top ? sway : 0), base - dy * s];
     const shape = (color, pts) => {
@@ -338,12 +349,14 @@ export class Scene {
       x.fill();
     };
     // lamp light on him and the stones
-    this.glow(px + s * 0.56, base - s * 0.12, s * 0.95, '255,175,85', 0.4 + 0.04 * Math.sin(t * 3));
+    this.glow(px + s * 0.56, base - s * 0.12, s * (0.95 + 0.5 * (kind === 'win' ? ease : 0)), '255,175,85', 0.4 + 0.04 * Math.sin(t * 3) + (kind && kind !== 'owl' ? 0.25 * ease : 0));
     // long skirt
     shape('#232a48', [[-0.24, 0, false], [-0.2, 0.3, -0.12, 0.46], [0.14, 0.46], [0.24, 0.24, 0.26, 0, false]]);
     // coat over a bent back
     shape('#3d4a63', [[-0.2, 0.28], [-0.34, 0.62, -0.06, 0.74], [0.12, 0.82, 0.22, 0.66], [0.2, 0.5, 0.3, 0.42], [0.1, 0.36, 0.02, 0.24], [-0.06, 0.34, -0.2, 0.28]]);
     // head pushed forward
+    x.save();
+    x.translate(nodX, nodY);
     x.fillStyle = '#dcb49a';
     x.beginPath();
     x.arc(...P(0.19, 0.79), s * 0.095, 0, Math.PI * 2);
@@ -362,23 +375,24 @@ export class Scene {
     x.moveTo(...P(0.215, 0.8));
     x.lineTo(...P(0.255, 0.8));
     x.stroke();
+    x.restore();
     // arm, hand and stick
     x.lineCap = 'round';
     x.strokeStyle = '#4a5876';
     x.lineWidth = s * 0.085;
     x.beginPath();
     x.moveTo(...P(0.1, 0.63));
-    x.quadraticCurveTo(...P(0.22, 0.45), ...P(0.34, 0.5));
+    x.quadraticCurveTo(...P(0.22, 0.45 + lift * 0.4), ...P(0.34, 0.5 + lift));
     x.stroke();
     x.strokeStyle = '#8a6a48';
     x.lineWidth = Math.max(2, s * 0.032);
     x.beginPath();
-    x.moveTo(...P(0.4, 0, false));
-    x.lineTo(...P(0.36, 0.54));
+    x.moveTo(...P(0.4, lift, false));
+    x.lineTo(...P(0.36, 0.54 + lift));
     x.stroke();
     x.fillStyle = '#dcb49a';
     x.beginPath();
-    x.arc(...P(0.36, 0.5), s * 0.035, 0, Math.PI * 2);
+    x.arc(...P(0.36, 0.5 + lift), s * 0.035, 0, Math.PI * 2);
     x.fill();
     // his lamp on the ground
     x.fillStyle = '#ffd58a';
@@ -531,14 +545,28 @@ export class Scene {
     }
     // five boats come home, one for each chapter
     for (let i = 0; i < 5; i++) {
-      const p = clamp((e - 3 - i * 2.4) / 9);
+      const p = clamp(i === 4 ? (e - 4) / 5.8 : (e - 2 - i * 0.7) / 5);
       if (p <= 0) continue;
       const k = 1 - Math.pow(1 - p, 2);
       const side = i % 2 ? 1 : -1;
       const sx = w * 0.5 + side * w * 0.62;
       const ex = w * 0.5 + side * (w * 0.1 + Math.floor(i / 2) * w * 0.11) * (i === 4 ? 0 : 1);
       const ey = ly + (i === 4 ? (h - ly) * 0.3 : 20 + i * 9);
-      this.drawBoat(sx + (ex - sx) * k, ey + Math.sin(t * 1.6 + i) * 2, Math.max(14, w * (i === 4 ? 0.032 : 0.019)), 1);
+      const bx = sx + (ex - sx) * k;
+      const by = ey + Math.sin(t * 1.6 + i) * 2;
+      const size = Math.max(14, w * (i === 4 ? 0.032 : 0.019));
+      this.drawBoat(bx, by, size, 1);
+      // his son stands up as the last boat touches in
+      if (i === 4 && e > 9.8) {
+        const up = clamp((e - 9.8) / 0.8);
+        x.globalAlpha = up;
+        x.fillStyle = '#1b1830';
+        x.beginPath();
+        x.ellipse(bx + size * 0.45, by - size * (0.2 + 0.25 * up), size * 0.2, size * 0.42, 0, 0, Math.PI * 2);
+        x.arc(bx + size * 0.45, by - size * (0.72 + 0.25 * up), size * 0.17, 0, Math.PI * 2);
+        x.fill();
+        x.globalAlpha = 1;
+      }
     }
     this.bank(w, h, '#0a0a18', -1);
     this.bank(w, h, '#0a0a18', 1);

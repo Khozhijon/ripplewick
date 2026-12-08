@@ -647,6 +647,74 @@ export const LEVELS = [
   "chapter": "marens-bells",
   "name": "Old Iron",
   "map": [
+   "..#...",
+   "......",
+   ".L...L",
+   "2.#...",
+   "....~3",
+   "#..L..",
+   "....L."
+  ],
+  "tray": [
+   5,
+   2
+  ],
+  "solution": [
+   {
+    "x": 1,
+    "y": 6,
+    "k": 5
+   },
+   {
+    "x": 3,
+    "y": 2,
+    "k": 2
+   }
+  ],
+  "stats": {
+   "total": 992,
+   "near": 50
+  }
+ },
+ {
+  "id": "marens-bells-2",
+  "chapter": "marens-bells",
+  "name": "Sunk Stone",
+  "map": [
+   "L..L...",
+   "L~.....",
+   ".......",
+   "3.5.#..",
+   ".L..#.#",
+   ".#..#..",
+   "...#..."
+  ],
+  "tray": [
+   3,
+   2
+  ],
+  "solution": [
+   {
+    "x": 2,
+    "y": 1,
+    "k": 3
+   },
+   {
+    "x": 1,
+    "y": 0,
+    "k": 2
+   }
+  ],
+  "stats": {
+   "total": 1260,
+   "near": 46
+  }
+ },
+ {
+  "id": "marens-bells-3",
+  "chapter": "marens-bells",
+  "name": "Inheritance",
+  "map": [
    "#.~L...",
    "..##...",
    "L.~4...",
@@ -676,9 +744,9 @@ export const LEVELS = [
   }
  },
  {
-  "id": "marens-bells-2",
+  "id": "marens-bells-4",
   "chapter": "marens-bells",
-  "name": "Sunk Stone",
+  "name": "Rope and Chain",
   "map": [
    ".#.#...",
    "..4.LL~",
@@ -710,9 +778,9 @@ export const LEVELS = [
   }
  },
  {
-  "id": "marens-bells-3",
+  "id": "marens-bells-5",
   "chapter": "marens-bells",
-  "name": "Inheritance",
+  "name": "Two Hands",
   "map": [
    "...#...",
    "#......",
@@ -744,9 +812,9 @@ export const LEVELS = [
   }
  },
  {
-  "id": "marens-bells-4",
+  "id": "marens-bells-6",
   "chapter": "marens-bells",
-  "name": "Rope and Chain",
+  "name": "What He Knew",
   "map": [
    ".......",
    ".L..#..",
@@ -781,74 +849,6 @@ export const LEVELS = [
   "stats": {
    "total": 20300,
    "near": 120
-  }
- },
- {
-  "id": "marens-bells-5",
-  "chapter": "marens-bells",
-  "name": "Two Hands",
-  "map": [
-   "..#...",
-   "......",
-   ".L...L",
-   "2.#...",
-   "....~3",
-   "#..L..",
-   "....L."
-  ],
-  "tray": [
-   5,
-   2
-  ],
-  "solution": [
-   {
-    "x": 1,
-    "y": 6,
-    "k": 5
-   },
-   {
-    "x": 3,
-    "y": 2,
-    "k": 2
-   }
-  ],
-  "stats": {
-   "total": 992,
-   "near": 50
-  }
- },
- {
-  "id": "marens-bells-6",
-  "chapter": "marens-bells",
-  "name": "What He Knew",
-  "map": [
-   "L..L...",
-   "L~.....",
-   ".......",
-   "3.5.#..",
-   ".L..#.#",
-   ".#..#..",
-   "...#..."
-  ],
-  "tray": [
-   3,
-   2
-  ],
-  "solution": [
-   {
-    "x": 2,
-    "y": 1,
-    "k": 3
-   },
-   {
-    "x": 1,
-    "y": 0,
-    "k": 2
-   }
-  ],
-  "stats": {
-   "total": 1260,
-   "near": 46
   }
  },
  {

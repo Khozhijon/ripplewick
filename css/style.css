@@ -222,3 +222,15 @@ html, body {
   #result .result-card { max-width: 230px; padding: 12px; }
   .result-card .legend li { font-size: 13px; }
 }
+#portrait { display: block; width: 96px; height: 96px; margin: -6px auto 12px; border-radius: 50%; border: 1px solid rgba(255, 207, 115, 0.45); background: radial-gradient(circle at 60% 70%, #2a2f55, #0b1030); }
+#portrait[hidden] { display: none; }
+@media (max-height: 600px) {
+  #portrait { float: right; width: 72px; height: 72px; margin: 0 0 6px 12px; }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 600px) {
+  #help { padding: 8px; }
+  #help .help-card { max-width: 700px; padding: 10px 16px; scrollbar-width: thin; scrollbar-color: rgba(170, 195, 255, 0.3) transparent; }
+  .help-card h3 { margin: 0 0 8px; font-size: 20px; }
+  #help .legend { grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 6px; }
+  #help .keys { margin: 4px 0 6px; }
+}

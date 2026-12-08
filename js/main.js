@@ -156,6 +156,12 @@ function loadLevel(i, { story = true } = {}) {
   updateButtons();
   $('#help').classList.add('hidden');
   const tip = LEVEL_TIPS[def.id];
+  if (def.id === 'first-light-2' && !save.get().seenStory.listen) {
+    save.get().seenStory.listen = true;
+    save.put();
+    sound.voice('first-light');
+    scene.react('speak');
+  }
   toast(tip || '', tip ? 5200 : 0);
   location.hash = def.id;
 }
@@ -171,6 +177,17 @@ function toast(msg, ms = 2600) {
   el.textContent = msg;
   el.classList.add('show');
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// the keeper's face beside the lines he speaks
+function drawPortrait(on) {
+  const c = $('#portrait');
+  c.hidden = !on;
+  if (!on) return;
+  const x = c.getContext('2d');
+  x.setTransform(2, 0, 0, 2, 0, 0);
+  x.clearRect(0, 0, 96, 96);
+  Scene.prototype.keeper.call({ x, glow: Scene.prototype.glow }, 14, 170, 170, 0);
 }
 
 function playStory(keys, done) {
@@ -189,7 +206,11 @@ function playStory(keys, done) {
   show('screen-story');
   setPlace(key === 'prologue' ? 'title' : key);
   const spoken = st.body.find((l) => l.voice);
-  if (spoken) sound.voice(spoken.key);
+  if (spoken) {
+    sound.voice(spoken.key);
+    scene.react('speak');
+  }
+  drawPortrait(!!spoken);
   $('#btn-story-next').onclick = () => {
     sound.unlock();
     sound.hush();
@@ -391,6 +412,7 @@ function ringTick(now) {
     if (r.fired.has(i) || t < e.beat) return;
     r.fired.add(i);
     if (e.type === 'lit') burst(e.l.x, e.l.y, '#ffd27a', 26);
+    if (e.type === 'owl') scene.react('owl');
     if (e.type === 'owl')
       r.ev.owls.forEach((o) => (o.flyStart ??= o === e.o ? now : now + 120 + Math.abs(o.x - e.o.x) * 70 + Math.abs(o.y - e.o.y) * 70));
     if (e.type === 'miss') e.l.missAt = now;
@@ -415,6 +437,7 @@ function finishRing() {
     save.get().done[def.id] = { hints: prev ? Math.min(prev.hints, G.hintsUsed) : G.hintsUsed };
     save.put();
     sound.fanfare();
+    scene.react('win');
     scene.set(def.chapter, solvedIn(def.chapter));
     scene.boat();
     title.textContent = ev.lanterns.length > 1 ? 'Every lantern is lit' : 'The lantern is lit';
@@ -602,10 +625,14 @@ function drawWater(now) {
   const pad = S * 0.18;
   roundRect(ctx, OX - pad, OY - pad, S * lv.w + pad * 2, S * lv.h + pad * 2, S * 0.5);
   const g = ctx.createLinearGradient(0, OY, 0, OY + S * lv.h);
-  g.addColorStop(0, '#12305a');
-  g.addColorStop(1, '#0a1c3c');
+  g.addColorStop(0, 'rgba(20,52,96,0.8)');
+  g.addColorStop(1, 'rgba(10,28,60,0.72)');
   ctx.fillStyle = g;
+  ctx.save();
+  ctx.shadowColor = 'rgba(30,70,130,0.85)';
+  ctx.shadowBlur = S * 0.9 * DPR;
   ctx.fill();
+  ctx.restore();
   ctx.save();
   ctx.clip();
   // moon reflection
@@ -614,21 +641,21 @@ function drawWater(now) {
   mg.addColorStop(1, 'rgba(160,200,255,0)');
   ctx.fillStyle = mg;
   ctx.fillRect(OX - pad, OY - pad, S * lv.w + pad * 2, S * lv.h + pad * 2);
-  // grid
-  ctx.strokeStyle = 'rgba(150,190,255,0.07)';
+  // corner ticks mark the squares
+  ctx.strokeStyle = 'rgba(170,205,255,0.2)';
   ctx.lineWidth = 1;
-  for (let x = 1; x < lv.w; x++) {
-    ctx.beginPath();
-    ctx.moveTo(OX + x * S, OY);
-    ctx.lineTo(OX + x * S, OY + lv.h * S);
-    ctx.stroke();
-  }
-  for (let y = 1; y < lv.h; y++) {
-    ctx.beginPath();
-    ctx.moveTo(OX, OY + y * S);
-    ctx.lineTo(OX + lv.w * S, OY + y * S);
-    ctx.stroke();
-  }
+  const tick = Math.max(2, S * 0.07);
+  for (let x = 0; x <= lv.w; x++)
+    for (let y = 0; y <= lv.h; y++) {
+      const px = OX + x * S;
+      const py = OY + y * S;
+      ctx.beginPath();
+      ctx.moveTo(px - tick, py);
+      ctx.lineTo(px + tick, py);
+      ctx.moveTo(px, py - tick);
+      ctx.lineTo(px, py + tick);
+      ctx.stroke();
+    }
   // sheen strokes
   if (!reduceMotion) {
     ctx.lineCap = 'round';
@@ -659,6 +686,11 @@ function drawRock(x, y) {
   cx += (hash(x, y, 21) - 0.5) * S * 0.1;
   cy += (hash(x, y, 22) - 0.5) * S * 0.08;
   const n = 9;
+  const shine = ctx.createRadialGradient(cx, cy + S * 0.42, 0, cx, cy + S * 0.42, S * 0.46);
+  shine.addColorStop(0, 'rgba(4,10,24,0.55)');
+  shine.addColorStop(1, 'rgba(4,10,24,0)');
+  ctx.fillStyle = shine;
+  ctx.fillRect(cx - S * 0.46, cy + S * 0.18, S * 0.92, S * 0.48);
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
@@ -681,6 +713,13 @@ function drawRock(x, y) {
   // frost along the top edge
   ctx.save();
   ctx.clip();
+  ctx.fillStyle = 'rgba(150,175,220,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(cx - S * 0.5, cy - S * 0.1);
+  ctx.lineTo(cx - S * 0.08 + (hash(x, y, 30) - 0.5) * S * 0.2, cy - S * 0.5);
+  ctx.lineTo(cx + (hash(x, y, 31) - 0.5) * S * 0.25, cy + S * 0.12);
+  ctx.lineTo(cx - S * 0.36, cy + S * 0.4);
+  ctx.fill();
   const fg = ctx.createLinearGradient(cx, cy - S * 0.5, cx, cy - S * 0.1);
   fg.addColorStop(0, 'rgba(220,232,255,0.5)');
   fg.addColorStop(1, 'rgba(220,232,255,0)');
@@ -797,7 +836,7 @@ function drawLantern(x, y, big, now, evL) {
     let flick = 0;
     if (evL && evL.missAt) {
       const e = (now - evL.missAt) / 1000;
-      flick = e < 0.8 ? Math.max(0, Math.sin(e * 40)) * (1 - e / 0.8) * 0.6 : 0;
+      flick = e < 0.9 ? Math.sin((Math.PI * Math.max(0, e)) / 0.9) * 0.45 : 0;
     }
     fill = ctx.createLinearGradient(cx, cy - h / 2, cx, cy + h / 2);
     fill.addColorStop(0, `rgba(${110 + flick * 140},${105 + flick * 80},${140 - flick * 40},1)`);
@@ -840,11 +879,6 @@ function drawLantern(x, y, big, now, evL) {
       ctx.fillStyle = lit ? '#ffe7a8' : 'rgba(255,220,150,0.55)';
       ctx.fill();
     }
-  }
-  // miss badge: arrival beats
-  if (!lit && evL && G.ring && G.ring.done && evL.arrivals.length) {
-    const beats = evL.arrivals.map((a) => a.beat).sort((a, b) => a - b).join(' · ');
-    badge(cx, cy - h / 2 - S * 0.28, beats, '#ffb0a0');
   }
 }
 
@@ -1303,6 +1337,7 @@ function drawBoard(now) {
     if (shown?.ghost) bells.push(shown);
     if (LEVELS[G.index].chapter === 'first-light' || save.get().assist) drawChips(bells);
   }
+  if (G.ring?.done && !G.ring.ev.solved) drawChips(G.ring.bells);
   // placement target outline
   if (hoverCell && active && !G.ring) {
     const ok = canPlace(lv, hoverCell.x, hoverCell.y) && !fixedAt(hoverCell.x, hoverCell.y);
@@ -1386,7 +1421,7 @@ function playEnding() {
   scene.set('ending');
   sound.unlock();
   sound.dawn();
-  const at = [2.5, 6.5, 11, 15.5];
+  const at = [2, 6, 10.2, 14.8, 19];
   endingTimers = STORY.ending.body.map((line, i) =>
     setTimeout(() => {
       const p = document.createElement('p');
@@ -1394,6 +1429,7 @@ function playEnding() {
       if (line.voice) {
         p.className = 'voice';
         sound.voice(line.key);
+        scene.react('speak');
       }
       lines.appendChild(p);
       while (lines.children.length > 2) lines.firstChild.remove();
@@ -1560,6 +1596,7 @@ window.__rw = {
   scene,
   show,
   playEnding,
+  playStory,
   Sound,
   place: placeBell,
   ring,

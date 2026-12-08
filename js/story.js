@@ -58,7 +58,8 @@ export const STORY = {
     title: 'Homecoming',
     body: [
       { text: 'Light by light, the harbour opens. One by one the boats slide home along the lanterns you woke.' },
-      { text: 'The last hull bumps the pier. Bram is already there. He is not ringing anything. He is only listening.' },
+      { text: "The last and slowest boat is his son's. Bram does not move until its hull bumps the pier." },
+      { voice: true, key: 'son', text: '"There you are, boy. Come in. Warm your hands."' },
       { voice: true, key: 'ending', text: '"You hear it now, don\'t you. Where things meet."' },
       { text: 'Thank you for playing Ripplewick.' },
     ],
@@ -76,7 +77,7 @@ export const CHAPTER_BLURBS = {
 // Short coaching lines for the very first levels.
 export const LEVEL_TIPS = {
   'first-light-1': 'Drag both bells onto the water. Then press "Ring the bells".',
-  'first-light-2': 'The coloured numbers under a lantern show when each ripple gets there.',
+  'first-light-2': 'Bram: "Listen first. Ring second." The coloured numbers under a lantern show when each ripple gets there.',
   'first-light-3': 'Tap a placed bell to see the beat its ripple reaches every square.',
   'owl-isles-1': 'Keep every ripple off the owls. Tap a bell to read its beats.',
   'reedwater-1': 'Reeds cost two beats to cross.',

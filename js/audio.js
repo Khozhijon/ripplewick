@@ -66,7 +66,7 @@ const BAND = {
   'great-lantern': { theme: 0.036, harp: 0.022, bass: 0.06 },
   dawn: { theme: 0.05, harp: 0.03, bass: 0.07, high: true },
 };
-const VOICES = ['prologue', 'first-light', 'owl-isles', 'reedwater', 'marens-bells', 'great-lantern', 'ending'];
+const VOICES = ['prologue', 'first-light', 'owl-isles', 'reedwater', 'marens-bells', 'great-lantern', 'son', 'ending'];
 
 export class Sound {
   constructor() {
@@ -261,9 +261,16 @@ export class Sound {
       });
       const band = BAND[name] || BAND.title;
       if (band.bass) this.low(chord[0] / 2, t, band.bass);
-      if (band.harp) [0, 2, 3, 1, 2, 3].forEach((j, i) => this.pluck(chord[j] * 2, t + 0.9 + i * 1.15, band.harp));
+      // three turns before anything repeats: the theme, an answer on bells alone, then low
+      const turn = band.high ? 0 : Math.floor(n / 4) % 3;
+      const harp = turn === 2 ? [3, 2, 1, 3, 2, 0] : [0, 2, 3, 1, 2, 3];
+      if (band.harp) harp.forEach((j, i) => this.pluck(chord[j] * 2, t + 0.9 + i * 1.15, band.harp));
       for (const [off, f, d] of THEME[n % THEME.length]) {
-        this.flute(f, t + off, d, band.theme);
+        if (turn === 1) {
+          if (n % 2) this.celesta(f, t + off + 0.4, band.theme * 0.55);
+          continue;
+        }
+        this.flute(turn === 2 ? f / 2 : f, t + off, d, band.theme * (turn === 2 ? 1.2 : 1));
         if (band.high) this.celesta(f * 2, t + off, band.theme * 0.35);
       }
       const phrase = mood.phrases[n % mood.phrases.length];
