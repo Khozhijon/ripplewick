@@ -66,7 +66,7 @@ const BAND = {
   'great-lantern': { theme: 0.036, harp: 0.022, bass: 0.06 },
   dawn: { theme: 0.05, harp: 0.03, bass: 0.07, high: true },
 };
-const VOICES = ['prologue', 'first-light', 'owl-isles', 'reedwater', 'marens-bells', 'great-lantern', 'son', 'ending'];
+const VOICES = ['prologue', 'first-light', 'owl-isles', 'reedwater', 'marens-bells', 'great-lantern', 'son', 'ending', 'line-first', 'line-owls', 'line-reeds', 'line-bells', 'line-lantern'];
 
 export class Sound {
   constructor() {
@@ -658,6 +658,25 @@ export class Sound {
     o.frequency.exponentialRampToValueAtTime(1400, t + 0.06);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + 0.1);
+  }
+
+  // one soft knock of wood on every beat, so the count can be heard
+  tick(when = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(620, t);
+    o.frequency.exponentialRampToValueAtTime(430, t + 0.05);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.075, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
     o.connect(g);
     g.connect(this.sfx);

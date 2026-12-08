@@ -74,9 +74,18 @@ export const CHAPTER_BLURBS = {
   'great-lantern': 'Three ripples at once.',
 };
 
+// One spoken line in the middle of each chapter (voice: assets/audio/voice/<key>.mp3).
+export const LEVEL_LINES = {
+  'first-light-4': { key: 'line-first', text: 'My boy used to count the beats out loud. Always wrong.' },
+  'owl-isles-4': { key: 'line-owls', text: 'Past midnight. He is usually in by now.' },
+  'reedwater-4': { key: 'line-reeds', text: 'Fog on the far water. I hope he remembers these reeds.' },
+  'marens-bells-4': { key: 'line-bells', text: 'I rang this one the night he was born.' },
+  'great-lantern-4': { key: 'line-lantern', text: 'I can hear his oars. Or I think I can.' },
+};
+
 // Short coaching lines for the very first levels.
 export const LEVEL_TIPS = {
-  'first-light-1': 'Drag both bells onto the water. Then press "Ring the bells".',
+  'first-light-1': 'A bell\'s number is how many beats its ripple travels. Drag both bells onto the water.',
   'first-light-2': 'Bram: "Listen first. Ring second." The coloured numbers under a lantern show when each ripple gets there.',
   'first-light-3': 'Tap a placed bell to see the beat its ripple reaches every square.',
   'owl-isles-1': 'Keep every ripple off the owls. Tap a bell to read its beats.',

@@ -28,9 +28,7 @@ export const LEVELS = [
   "chapter": "first-light",
   "name": "Two Bells",
   "map": [
-   "#######",
-   "#...L.#",
-   "#######"
+   "...L."
   ],
   "tray": [
    2,
@@ -38,13 +36,13 @@ export const LEVELS = [
   ],
   "solution": [
    {
-    "x": 3,
-    "y": 1,
+    "x": 2,
+    "y": 0,
     "k": 2
    },
    {
-    "x": 5,
-    "y": 1,
+    "x": 4,
+    "y": 0,
     "k": 2
    }
   ],
@@ -681,107 +679,6 @@ export const LEVELS = [
   "chapter": "marens-bells",
   "name": "Sunk Stone",
   "map": [
-   "L..L...",
-   "L~.....",
-   ".......",
-   "3.5.#..",
-   ".L..#.#",
-   ".#..#..",
-   "...#..."
-  ],
-  "tray": [
-   3,
-   2
-  ],
-  "solution": [
-   {
-    "x": 2,
-    "y": 1,
-    "k": 3
-   },
-   {
-    "x": 1,
-    "y": 0,
-    "k": 2
-   }
-  ],
-  "stats": {
-   "total": 1260,
-   "near": 46
-  }
- },
- {
-  "id": "marens-bells-3",
-  "chapter": "marens-bells",
-  "name": "Inheritance",
-  "map": [
-   "#.~L...",
-   "..##...",
-   "L.~4...",
-   "..L.#..",
-   ".......",
-   "......."
-  ],
-  "tray": [
-   5,
-   3
-  ],
-  "solution": [
-   {
-    "x": 1,
-    "y": 1,
-    "k": 5
-   },
-   {
-    "x": 0,
-    "y": 4,
-    "k": 3
-   }
-  ],
-  "stats": {
-   "total": 992,
-   "near": 55
-  }
- },
- {
-  "id": "marens-bells-4",
-  "chapter": "marens-bells",
-  "name": "Rope and Chain",
-  "map": [
-   ".#.#...",
-   "..4.LL~",
-   "....#..",
-   "....~.L",
-   ".......",
-   ".......",
-   "#..##.."
-  ],
-  "tray": [
-   3,
-   2
-  ],
-  "solution": [
-   {
-    "x": 5,
-    "y": 4,
-    "k": 3
-   },
-   {
-    "x": 5,
-    "y": 2,
-    "k": 2
-   }
-  ],
-  "stats": {
-   "total": 1332,
-   "near": 48
-  }
- },
- {
-  "id": "marens-bells-5",
-  "chapter": "marens-bells",
-  "name": "Two Hands",
-  "map": [
    "...#...",
    "#......",
    ".......",
@@ -812,43 +709,162 @@ export const LEVELS = [
   }
  },
  {
-  "id": "marens-bells-6",
+  "id": "marens-bells-3",
   "chapter": "marens-bells",
-  "name": "What He Knew",
+  "name": "Inheritance",
   "map": [
-   ".......",
-   ".L..#..",
-   ".#.....",
-   ".#...#.",
-   ".L.#4..",
-   ".#.~.#.",
-   "..O#L.."
+   "....#..",
+   ".L.O...",
+   "2##.#..",
+   "#L..##.",
+   ".L.##..",
+   ".#....."
   ],
   "tray": [
+   5,
    4,
-   3,
    2
   ],
   "solution": [
    {
     "x": 0,
-    "y": 2,
-    "k": 4
+    "y": 5,
+    "k": 5
    },
    {
     "x": 2,
-    "y": 2,
-    "k": 3
+    "y": 5,
+    "k": 4
    },
    {
-    "x": 6,
-    "y": 6,
+    "x": 0,
+    "y": 0,
     "k": 2
    }
   ],
   "stats": {
-   "total": 20300,
-   "near": 120
+   "total": 1296,
+   "near": 33
+  }
+ },
+ {
+  "id": "marens-bells-4",
+  "chapter": "marens-bells",
+  "name": "Rope and Chain",
+  "map": [
+   "......#",
+   "#......",
+   ".LO....",
+   ".~..#..",
+   "......5",
+   "...#LL.",
+   ".....#."
+  ],
+  "tray": [
+   4,
+   2,
+   2
+  ],
+  "solution": [
+   {
+    "x": 6,
+    "y": 6,
+    "k": 4
+   },
+   {
+    "x": 1,
+    "y": 0,
+    "k": 2
+   },
+   {
+    "x": 0,
+    "y": 3,
+    "k": 2
+   }
+  ],
+  "stats": {
+   "total": 3861,
+   "near": 479
+  }
+ },
+ {
+  "id": "marens-bells-5",
+  "chapter": "marens-bells",
+  "name": "Two Hands",
+  "map": [
+   "OL.~.L.",
+   "#..L...",
+   "..#....",
+   "...#.5.",
+   "#.##..#",
+   ".......",
+   "...#..#"
+  ],
+  "tray": [
+   5,
+   2,
+   2
+  ],
+  "solution": [
+   {
+    "x": 6,
+    "y": 2,
+    "k": 5
+   },
+   {
+    "x": 2,
+    "y": 1,
+    "k": 2
+   },
+   {
+    "x": 1,
+    "y": 2,
+    "k": 2
+   }
+  ],
+  "stats": {
+   "total": 10230,
+   "near": 649
+  }
+ },
+ {
+  "id": "marens-bells-6",
+  "chapter": "marens-bells",
+  "name": "What He Knew",
+  "map": [
+   ".......",
+   ".....~L",
+   "#....#.",
+   "..L~...",
+   ".~....#",
+   "L.~#...",
+   ".5..###"
+  ],
+  "tray": [
+   5,
+   2,
+   2
+  ],
+  "solution": [
+   {
+    "x": 6,
+    "y": 3,
+    "k": 5
+   },
+   {
+    "x": 5,
+    "y": 0,
+    "k": 2
+   },
+   {
+    "x": 0,
+    "y": 3,
+    "k": 2
+   }
+  ],
+  "stats": {
+   "total": 17952,
+   "near": 665
   }
  },
  {

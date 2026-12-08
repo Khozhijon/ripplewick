@@ -1,6 +1,6 @@
 import { parseLevel, evaluate, rippleFrom, canPlace, tileAt } from './core.js';
 import { LEVELS, CHAPTERS } from './levels.js';
-import { STORY, CHAPTER_BLURBS, LEVEL_TIPS } from './story.js';
+import { STORY, CHAPTER_BLURBS, LEVEL_TIPS, LEVEL_LINES } from './story.js';
 import { Sound, MUSIC_URL } from './audio.js';
 import { Scene } from './scenes.js';
 
@@ -155,14 +155,17 @@ function loadLevel(i, { story = true } = {}) {
   renderTray();
   updateButtons();
   $('#help').classList.add('hidden');
-  const tip = LEVEL_TIPS[def.id];
-  if (def.id === 'first-light-2' && !save.get().seenStory.listen) {
-    save.get().seenStory.listen = true;
+  // Bram says one thing in the middle of each chapter, the first time you get there
+  const said = LEVEL_LINES[def.id];
+  const fresh = said && !save.get().seenStory[`line:${def.id}`];
+  if (fresh) {
+    save.get().seenStory[`line:${def.id}`] = true;
     save.put();
-    sound.voice('first-light');
+    sound.voice(said.key, 0.4);
     scene.react('speak');
   }
-  toast(tip || '', tip ? 5200 : 0);
+  const tip = [fresh ? `Bram: "${said.text}"` : '', LEVEL_TIPS[def.id] || ''].filter(Boolean).join(' ');
+  toast(tip, !tip ? 0 : def.id === 'first-light-1' ? Infinity : 6500);
   location.hash = def.id;
 }
 
@@ -176,7 +179,7 @@ function toast(msg, ms = 2600) {
   }
   el.textContent = msg;
   el.classList.add('show');
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  if (ms !== Infinity) toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 // the keeper's face beside the lines he speaks
@@ -280,6 +283,7 @@ function placeBell(trayIdx, x, y) {
   if (next >= 0) G.selected = next;
   renderTray();
   updateButtons();
+  if (G.index === 0 && next < 0) toast('Now press "Ring the bells".', Infinity);
   return true;
 }
 
@@ -356,7 +360,7 @@ function hint() {
     G.hint = { key, x: cx, y: cy, k: target.k };
     if (G.ring) clearRing();
     sound.pick();
-    toast(`A bell of ${target.k} belongs inside the gold square. Press Hint again to place it.`, 4200);
+    toast(`A bell of ${target.k} belongs inside the gold frame. Press Hint again to place it.`, 4200);
     return;
   }
   G.hint = null;
@@ -376,6 +380,8 @@ function ring() {
   const events = [];
   // initial strike
   bells.forEach((b) => sound.bell(b.k, 0, 0.42));
+  for (let beat = 1; beat <= ev.lastBeat; beat++) sound.tick(beat * BEAT);
+  toast('');
   ev.lanterns.forEach((l) => {
     l.arrivals.forEach((a) => {
       if (!(l.lit && a.beat === l.litBeat)) sound.tink(bells[a.bell].k, a.beat * BEAT);
@@ -497,7 +503,7 @@ function trayDown(e, i) {
 
 canvas.addEventListener('pointerdown', (e) => {
   sound.unlock();
-  if (G.ring && !G.ring.done) return;
+  if (G.ring && (!G.ring.done || G.ring.ev.solved)) return;
   const [px, py] = boardPoint(e);
   const c = cellAt(px, py);
   downAt = { px, py, c };
@@ -1421,7 +1427,7 @@ function playEnding() {
   scene.set('ending');
   sound.unlock();
   sound.dawn();
-  const at = [2, 6, 10.2, 14.8, 19];
+  const at = [1.2, 4.6, 8, 12, 15.5];
   endingTimers = STORY.ending.body.map((line, i) =>
     setTimeout(() => {
       const p = document.createElement('p');
