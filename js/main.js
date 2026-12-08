@@ -166,6 +166,12 @@ function loadLevel(i, { story = true } = {}) {
   }
   const tip = [fresh ? `Bram: "${said.text}"` : '', LEVEL_TIPS[def.id] || ''].filter(Boolean).join(' ');
   toast(tip, !tip ? 0 : def.id === 'first-light-1' ? Infinity : 6500);
+  if (def.id === 'first-light-2' && !save.get().seenStory.listen) {
+    save.get().seenStory.listen = true;
+    save.put();
+    sound.voice('first-light');
+    scene.react('speak');
+  }
   location.hash = def.id;
 }
 
