@@ -76,10 +76,10 @@ export const CHAPTER_BLURBS = {
 // Short coaching lines for the very first levels.
 export const LEVEL_TIPS = {
   'first-light-1': 'Drag both bells onto the water. Then press "Ring the bells".',
-  'first-light-2': 'Tap a placed bell to see the beat its ripple reaches each square.',
-  'first-light-3': 'Both ripples must reach the lantern on the same beat.',
+  'first-light-2': 'The coloured numbers under a lantern show when each ripple gets there.',
+  'first-light-3': 'Tap a placed bell to see the beat its ripple reaches every square.',
   'owl-isles-1': 'Keep every ripple away from the owls.',
   'reedwater-1': 'Reeds cost two beats to cross.',
-  'marens-bells-1': 'The dark bell is fixed. Place yours to meet its ripple.',
+  'marens-bells-1': 'The silver bell is fixed. Place yours to meet its ripple.',
   'great-lantern-1': 'The Great Lantern needs three ripples on the same beat.',
 };

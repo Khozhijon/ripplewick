@@ -2,6 +2,7 @@ import { parseLevel, evaluate, rippleFrom, canPlace, tileAt } from './core.js';
 import { LEVELS, CHAPTERS } from './levels.js';
 import { STORY, CHAPTER_BLURBS, LEVEL_TIPS } from './story.js';
 import { Sound, MUSIC_URL } from './audio.js';
+import { Scene } from './scenes.js';
 
 const BEAT = 0.62; // seconds per ripple step
 const SAVE_KEY = 'ripplewick.v1';
@@ -31,9 +32,22 @@ sound.musicOn = save.get().music;
 sound.sfxOn = save.get().sfx;
 
 // ---------- screens ----------
+const scene = new Scene($('#scene'), { reduceMotion });
+
+// each place has its own picture and its own turn of the score
+function setPlace(name, home = 0) {
+  scene.set(name, home);
+  sound.mood(name);
+}
+const solvedIn = (chapter) => LEVELS.filter((l) => l.chapter === chapter && save.get().done[l.id]).length;
+
 function show(id) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === id));
-  if (id === 'screen-game') requestAnimationFrame(resize);
+  if (id === 'screen-game') {
+    const chapter = LEVELS[G.index].chapter;
+    setPlace(chapter, solvedIn(chapter));
+    requestAnimationFrame(resize);
+  } else if (id === 'screen-title' || id === 'screen-chapters' || id === 'screen-credits') setPlace('title');
 }
 
 // ---------- game state ----------
@@ -51,6 +65,7 @@ const G = {
   hover: null,
   particles: [],
   hintsUsed: 0,
+  hint: null, // first press of Hint: an area to look in
   cache: new Map(),
   lift: 0,
 };
@@ -75,7 +90,8 @@ function resize() {
   if (G.lv) {
     const top = 34; // room for the beat counter
     const bottom = 46; // room for coaching tips
-    S = Math.floor(Math.min((W - 28) / G.lv.w, (H - top - bottom) / G.lv.h, 96));
+    // never below 8px: a collapsed window mid-resize must not give negative radii
+    S = Math.max(8, Math.floor(Math.min((W - 28) / G.lv.w, (H - top - bottom) / G.lv.h, 96)));
     OX = Math.round((W - S * G.lv.w) / 2);
     OY = Math.round(top + (H - top - bottom - S * G.lv.h) / 2);
   }
@@ -123,6 +139,7 @@ function loadLevel(i, { story = true } = {}) {
   G.result = null;
   G.particles = [];
   G.hintsUsed = 0;
+  G.hint = null;
   G.cache = new Map();
   const ch = CHAPTERS.find((c) => c.id === def.chapter);
   const num = LEVELS.filter((l, j) => l.chapter === def.chapter && j <= i).length;
@@ -167,8 +184,8 @@ function playStory(keys, done) {
     body.appendChild(p);
   }
   show('screen-story');
-  const voice = st.body.find((l) => l.voice);
-  if (voice) sound.voice?.(voice.key);
+  setPlace(key === 'prologue' ? 'title' : key);
+  if (st.body.some((l) => l.voice)) sound.maren();
   $('#btn-story-next').onclick = () => {
     sound.unlock();
     save.get().seenStory[key] = true;
@@ -300,10 +317,22 @@ function hint() {
     return;
   }
   // choose a tray bell of that strength that is not correctly placed
-  let ti = G.tray.findIndex((t, i) => t.k === target.k && t.placed === null);
+  let ti = G.tray.findIndex((t) => t.k === target.k && t.placed === null);
   if (ti < 0) ti = G.tray.findIndex((t, i) => t.k === target.k && ![...matched].some((m) => m.tray === i));
   if (ti < 0) return;
-  G.hintsUsed++;
+  const key = `${target.x},${target.y},${target.k}`;
+  if (G.hint?.key !== key) {
+    // first press: only a 3 x 3 area to look in
+    G.hintsUsed++;
+    const cx = Math.max(1, Math.min(G.lv.w - 2, target.x + ((target.x + target.y) % 3) - 1));
+    const cy = Math.max(1, Math.min(G.lv.h - 2, target.y + ((target.x * 2 + target.k) % 3) - 1));
+    G.hint = { key, x: cx, y: cy, k: target.k };
+    if (G.ring) clearRing();
+    sound.pick();
+    toast(`A bell of ${target.k} belongs inside the gold square. Press Hint again to place it.`, 4200);
+    return;
+  }
+  G.hint = null;
   placeBell(ti, target.x, target.y);
   toast('A bell of ' + target.k + ' belongs here.');
 }
@@ -341,6 +370,8 @@ function ring() {
     }
   });
   const duration = (ev.lastBeat + 1.6) * BEAT;
+  sound.duck(duration);
+  G.hint = null;
   G.ring = { start: performance.now(), ev, bells, events, duration, done: false, fired: new Set() };
   updateButtons();
 }
@@ -377,6 +408,8 @@ function finishRing() {
     save.get().done[def.id] = { hints: prev ? Math.min(prev.hints, G.hintsUsed) : G.hintsUsed };
     save.put();
     sound.fanfare();
+    scene.set(def.chapter, solvedIn(def.chapter));
+    scene.boat();
     title.textContent = ev.lanterns.length > 1 ? 'Every lantern is lit' : 'The lantern is lit';
     const lines = ['The water remembers your bells.', 'A boat turns toward the light.', 'Somewhere a door opens.', 'Maren nods without looking up.', 'The lake holds its breath, then glows.'];
     text.textContent = G.hintsUsed ? `Solved with ${G.hintsUsed} hint${G.hintsUsed > 1 ? 's' : ''}.` : lines[G.index % lines.length];
@@ -461,6 +494,7 @@ canvas.addEventListener('pointerup', (e) => {
     placeBell(G.selected, c.x, c.y);
     return;
   }
+  if (G.selected !== null && !canPlace(G.lv, c.x, c.y)) refuse();
   G.focus = null;
 });
 
@@ -509,7 +543,12 @@ function dragUp(e) {
     placeBell(d.trayIdx, c.x, c.y);
   } else if (d.from === 'board') {
     removeBell(d.bell);
-  }
+  } else if (c && !canPlace(G.lv, c.x, c.y)) refuse();
+}
+
+function refuse() {
+  sound.thud();
+  toast('Bells float only on open water.', 1600);
 }
 
 // ---------- effects ----------
@@ -592,8 +631,9 @@ function drawWater(now) {
         ctx.strokeStyle = `rgba(190,220,255,${a})`;
         ctx.lineWidth = Math.max(1, S * 0.025);
         ctx.beginPath();
-        ctx.moveTo(cx - S * 0.18 + off * 0.3, cy + off);
-        ctx.lineTo(cx + S * 0.18 + off * 0.3, cy + off);
+        ctx.moveTo(cx - S * 0.16 + off * 0.3, cy + off);
+        ctx.quadraticCurveTo(cx - S * 0.08 + off * 0.3, cy + off - S * 0.06, cx + off * 0.3, cy + off);
+        ctx.quadraticCurveTo(cx + S * 0.08 + off * 0.3, cy + off + S * 0.06, cx + S * 0.16 + off * 0.3, cy + off);
         ctx.stroke();
       }
   }
@@ -802,6 +842,8 @@ function drawOwl(x, y, now, evO) {
   cy -= fly * fly * S * 1.2;
   cx += fly * S * 0.5;
   const flap = awake ? Math.sin(t * 30) : 0;
+  ctx.save();
+  if (fly > 0.8) ctx.globalAlpha = Math.max(0, 1 - (fly - 0.8) / 0.7);
   // wings when awake
   if (awake) {
     ctx.fillStyle = '#5c4a6e';
@@ -868,8 +910,8 @@ function drawOwl(x, y, now, evO) {
   if (awake && fly < 1.2) {
     ctx.globalAlpha = 1 - fly / 1.2;
     badge(cx, cy - S * 0.5, 'Hoo!', '#ffe066');
-    ctx.globalAlpha = 1;
   }
+  ctx.restore();
 }
 
 function drawBell(px, py, k, color, { fixed = false, scale = 1, ghost = false, ringing = 0 } = {}) {
@@ -942,30 +984,95 @@ function hexA(hex, a) {
 }
 
 function drawPreview(b, now) {
-  // shows the beat at which this bell's ripple reaches each square
+  // tints every square this bell's ripple will reach
+  const f = field(b);
+  const pulse = reduceMotion ? 0.5 : (now / 1000 / BEAT) % (b.k + 1.5);
+  for (let i = 0; i < f.length; i++) {
+    const d = f[i];
+    if (d < 0) continue;
+    const x = i % G.lv.w;
+    const y = (i / G.lv.w) | 0;
+    const near = Math.max(0, 1 - Math.abs(pulse - d));
+    ctx.fillStyle = hexA(b.color, 0.09 + near * 0.16);
+    roundRect(ctx, OX + x * S + 3, OY + y * S + 3, S - 6, S - 6, S * 0.18);
+    ctx.fill();
+  }
+}
+
+function drawBeats(b, now) {
+  // the beat at which the ripple arrives, written above rocks and reeds
   const f = field(b);
   const pulse = reduceMotion ? 0.5 : (now / 1000 / BEAT) % (b.k + 1.5);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let i = 0; i < f.length; i++) {
     const d = f[i];
-    if (d < 0) continue;
+    if (d <= 0) continue;
     const x = i % G.lv.w;
     const y = (i / G.lv.w) | 0;
+    const tt = tileAt(G.lv, x, y);
+    if (tt === 'L' || tt === 'G' || tt === 'O' || occupied(x, y)) continue;
     const [cx, cy] = cellCenter(x, y);
     const near = Math.max(0, 1 - Math.abs(pulse - d));
-    ctx.fillStyle = hexA(b.color, 0.09 + near * 0.16);
-    roundRect(ctx, OX + x * S + 3, OY + y * S + 3, S - 6, S - 6, S * 0.18);
-    ctx.fill();
-    if (d === 0) continue;
-    const tt = tileAt(G.lv, x, y);
-    const onThing = tt === 'L' || tt === 'G' || tt === 'O' || occupied(x, y);
-    const tx = onThing ? OX + x * S + S * 0.18 : cx;
-    const ty = onThing ? OY + y * S + S * 0.2 : cy;
-    ctx.font = `600 ${Math.max(10, S * (onThing ? 0.17 : 0.24))}px system-ui, sans-serif`;
-    ctx.fillStyle = hexA(b.color, 0.75 + near * 0.25);
-    ctx.fillText(String(d), tx, ty);
+    if (tt === '~') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, S * 0.19, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6,12,28,0.85)';
+      ctx.fill();
+    }
+    ctx.font = `700 ${Math.max(11, S * 0.24)}px system-ui, sans-serif`;
+    ctx.fillStyle = hexA(b.color, 0.8 + near * 0.2);
+    ctx.fillText(String(d), cx, cy + 1);
   }
+}
+
+// Under every lantern and owl: one coloured chip per bell that reaches it, with
+// the beat. This is the whole puzzle at a glance: make the numbers match.
+function drawChips(bells) {
+  const lv = G.lv;
+  for (let i = 0; i < lv.tiles.length; i++) {
+    const t = lv.tiles[i];
+    if (t !== 'L' && t !== 'G' && t !== 'O') continue;
+    const hits = bells.map((b) => ({ beat: field(b)[i], color: b.color, ghost: b.ghost })).filter((a) => a.beat > 0);
+    if (!hits.length) continue;
+    hits.sort((a, b) => a.beat - b.beat);
+    const [cx, cy] = cellCenter(i % lv.w, (i / lv.w) | 0);
+    const r = Math.max(7, S * 0.125);
+    const step = Math.min(r * 2.1, (S - r) / hits.length);
+    hits.forEach((a, n) => {
+      const px = cx + (n - (hits.length - 1) / 2) * step;
+      const py = cy + S * 0.4;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = t === 'O' ? '#4a1420' : '#0a1128';
+      ctx.fill();
+      ctx.strokeStyle = t === 'O' ? '#ff8f8f' : a.color;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash(a.ghost ? [3, 2] : []);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = a.color;
+      ctx.font = `700 ${Math.max(9, r * 1.25)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(a.beat), px, py + 1);
+    });
+  }
+}
+
+function drawHintArea(now) {
+  if (!G.hint || G.ring) return;
+  const w = Math.min(3, G.lv.w);
+  const h = Math.min(3, G.lv.h);
+  const x = OX + Math.max(0, G.hint.x - 1) * S;
+  const y = OY + Math.max(0, G.hint.y - 1) * S;
+  const a = reduceMotion ? 0.8 : 0.6 + 0.3 * Math.sin(now / 320);
+  roundRect(ctx, x + 3, y + 3, w * S - 6, h * S - 6, S * 0.3);
+  ctx.fillStyle = 'rgba(255,207,115,0.1)';
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255,207,115,${a})`;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
 }
 
 function drawRipples(now) {
@@ -1038,10 +1145,13 @@ function drawBoard(now) {
   if (G.drag?.moved && G.drag.px != null) hoverCell = cellAt(G.drag.px, G.drag.py);
   else if (G.selected !== null && G.hover) hoverCell = G.hover;
   // preview: dragged bell at hover cell, else focused bell
+  let shown = null;
   if (!G.ring) {
     if (active && hoverCell && canPlace(lv, hoverCell.x, hoverCell.y) && !fixedAt(hoverCell.x, hoverCell.y)) {
-      drawPreview({ x: hoverCell.x, y: hoverCell.y, k: active.k, color: active.color }, now);
-    } else if (G.focus) drawPreview(G.focus, now);
+      shown = { x: hoverCell.x, y: hoverCell.y, k: active.k, color: active.color, ghost: true };
+    } else if (G.focus) shown = G.focus;
+    if (shown) drawPreview(shown, now);
+    drawHintArea(now);
   }
   drawRipples(now);
   // static things
@@ -1063,6 +1173,14 @@ function drawBoard(now) {
       if (t === 'L' || t === 'G') drawLantern(x, y, t === 'G', now, ev?.lanterns.find((l) => l.x === x && l.y === y));
       else if (t === 'O') drawOwl(x, y, now, ev?.owls.find((o) => o.x === x && o.y === y));
     }
+  if (!G.ring) {
+    if (shown) drawBeats(shown, now);
+    // a bell being dragged counts where it hovers, not where it was
+    const moving = G.drag?.moved ? G.drag.trayIdx : -1;
+    const bells = allBells().filter((b) => b.fixed || b.tray !== moving);
+    if (shown?.ghost) bells.push(shown);
+    drawChips(bells);
+  }
   // placement target outline
   if (hoverCell && active && !G.ring) {
     const ok = canPlace(lv, hoverCell.x, hoverCell.y) && !fixedAt(hoverCell.x, hoverCell.y);
@@ -1116,111 +1234,50 @@ function drawBoard(now) {
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(230,236,255,0.75)';
     ctx.textBaseline = 'middle';
-    ctx.fillText(beat === 0 ? 'ring' : `beat ${beat}`, W / 2, Math.max(14, OY - S * 0.18 - 12));
+    ctx.fillText(beat === 0 ? '' : `beat ${beat}`, W / 2, Math.max(14, OY - S * 0.18 - 12));
   }
-}
-
-// ---------- title screen ----------
-const tc = $('#title-canvas');
-const tctx = tc.getContext('2d');
-const titleLanterns = Array.from({ length: 14 }, (_, i) => ({ x: hash(i, 1), y: 0.55 + hash(i, 2) * 0.42, s: 0.6 + hash(i, 3) * 0.8, ph: hash(i, 4) * 6 }));
-const titleRipples = [];
-function drawTitle(now) {
-  const r = tc.getBoundingClientRect();
-  if (r.width < 10 || r.height < 10) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (tc.width !== Math.round(r.width * dpr)) {
-    tc.width = Math.round(r.width * dpr);
-    tc.height = Math.round(r.height * dpr);
-  }
-  const w = r.width;
-  const h = r.height;
-  tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  tctx.clearRect(0, 0, w, h);
-  const t = now / 1000;
-  // stars
-  for (let i = 0; i < 90; i++) {
-    const a = 0.3 + 0.5 * Math.abs(Math.sin(t * 0.6 + i));
-    tctx.fillStyle = `rgba(220,230,255,${a * 0.6})`;
-    tctx.fillRect(hash(i, 7) * w, hash(i, 8) * h * 0.5, 1.4, 1.4);
-  }
-  // moon
-  const mx = w * 0.78;
-  const my = h * 0.16;
-  const mg = tctx.createRadialGradient(mx, my, 0, mx, my, 120);
-  mg.addColorStop(0, 'rgba(255,250,230,0.95)');
-  mg.addColorStop(0.18, 'rgba(255,245,215,0.9)');
-  mg.addColorStop(0.2, 'rgba(200,215,255,0.18)');
-  mg.addColorStop(1, 'rgba(200,215,255,0)');
-  tctx.fillStyle = mg;
-  tctx.fillRect(mx - 120, my - 120, 240, 240);
-  // lake
-  const ly = h * 0.55;
-  const lg = tctx.createLinearGradient(0, ly, 0, h);
-  lg.addColorStop(0, '#13305c');
-  lg.addColorStop(1, '#060c1c');
-  tctx.fillStyle = lg;
-  tctx.fillRect(0, ly, w, h - ly);
-  // far shore silhouette
-  tctx.fillStyle = '#0a1226';
-  tctx.beginPath();
-  tctx.moveTo(0, ly);
-  for (let x = 0; x <= w; x += 20) tctx.lineTo(x, ly - 10 - Math.abs(Math.sin(x * 0.013) * 26) - hash(x, 5) * 8);
-  tctx.lineTo(w, ly);
-  tctx.fill();
-  // ripples
-  if (Math.random() < 0.02 && titleRipples.length < 6) titleRipples.push({ x: Math.random() * w, y: ly + 30 + Math.random() * (h - ly - 40), b: now });
-  for (let i = titleRipples.length - 1; i >= 0; i--) {
-    const rp = titleRipples[i];
-    const e = (now - rp.b) / 1000;
-    if (e > 4) {
-      titleRipples.splice(i, 1);
-      continue;
-    }
-    tctx.strokeStyle = `rgba(160,210,255,${0.35 * (1 - e / 4)})`;
-    tctx.lineWidth = 1.2;
-    tctx.beginPath();
-    tctx.ellipse(rp.x, rp.y, e * 60, e * 16, 0, 0, Math.PI * 2);
-    tctx.stroke();
-  }
-  // lanterns
-  for (const l of titleLanterns) {
-    const x = l.x * w + Math.sin(t * 0.2 + l.ph) * 10;
-    const y = ly + (l.y - 0.55) * (h - ly) * 2.1 + Math.sin(t * 1.4 + l.ph) * 2;
-    const s = l.s * (0.6 + (y - ly) / (h - ly));
-    tctx.save();
-    tctx.globalCompositeOperation = 'lighter';
-    const g = tctx.createRadialGradient(x, y, 0, x, y, 40 * s);
-    g.addColorStop(0, 'rgba(255,200,110,0.6)');
-    g.addColorStop(1, 'rgba(255,140,50,0)');
-    tctx.fillStyle = g;
-    tctx.fillRect(x - 40 * s, y - 40 * s, 80 * s, 80 * s);
-    const rg = tctx.createLinearGradient(x, y, x, y + 46 * s);
-    rg.addColorStop(0, 'rgba(255,190,110,0.35)');
-    rg.addColorStop(1, 'rgba(255,190,110,0)');
-    tctx.fillStyle = rg;
-    tctx.fillRect(x - 3 * s, y + 6 * s, 6 * s, 40 * s);
-    tctx.restore();
-    tctx.fillStyle = '#ffd88a';
-    roundRectT(x - 5 * s, y - 7 * s, 10 * s, 13 * s, 3 * s);
-  }
-}
-function roundRectT(x, y, w, h, r) {
-  tctx.beginPath();
-  tctx.moveTo(x + r, y);
-  tctx.arcTo(x + w, y, x + w, y + h, r);
-  tctx.arcTo(x + w, y + h, x, y + h, r);
-  tctx.arcTo(x, y + h, x, y, r);
-  tctx.arcTo(x, y, x + w, y, r);
-  tctx.fill();
 }
 
 function frame(now) {
-  if ($('#screen-game').classList.contains('active')) drawBoard(now);
-  else if ($('#screen-title').classList.contains('active') || $('#screen-story').classList.contains('active')) drawTitle(now);
+  // ask for the next frame first, so one bad frame cannot freeze the game
   requestAnimationFrame(frame);
+  scene.draw(now);
+  if ($('#screen-game').classList.contains('active')) {
+    const wrap = $('#board-wrap');
+    if (Math.abs(wrap.clientWidth - W) > 1 || Math.abs(wrap.clientHeight - H) > 1) resize();
+    drawBoard(now);
+  }
 }
 requestAnimationFrame(frame);
+
+// ---------- ending ----------
+let endingTimers = [];
+function playEnding() {
+  endingTimers.forEach(clearTimeout);
+  const lines = $('#ending-lines');
+  lines.innerHTML = '';
+  const back = $('#btn-ending-back');
+  back.classList.add('hidden');
+  show('screen-ending');
+  setPlace('dawn');
+  scene.set('ending');
+  sound.unlock();
+  sound.dawn();
+  const at = [2.5, 6.5, 11, 15.5];
+  endingTimers = STORY.ending.body.map((line, i) =>
+    setTimeout(() => {
+      const p = document.createElement('p');
+      p.textContent = line.text;
+      if (line.voice) {
+        p.className = 'voice';
+        sound.maren();
+      }
+      lines.appendChild(p);
+      while (lines.children.length > 2) lines.firstChild.remove();
+    }, at[i] * 1000),
+  );
+  endingTimers.push(setTimeout(() => back.classList.remove('hidden'), 6000));
+}
 
 // ---------- chapters ----------
 function firstUnsolved() {
@@ -1273,6 +1330,10 @@ $('#btn-chapters').onclick = () => {
 $('#btn-credits').onclick = () => show('screen-credits');
 $('#btn-credits-back').onclick = () => show('screen-title');
 $('#btn-chapters-back').onclick = () => show('screen-title');
+$('#btn-ending-back').onclick = () => {
+  endingTimers.forEach(clearTimeout);
+  renderChapters();
+};
 $('#btn-menu').onclick = () => renderChapters();
 $('#btn-ring').onclick = ring;
 $('#btn-help').onclick = () => $('#help').classList.remove('hidden');
@@ -1286,7 +1347,7 @@ $('#btn-retry').onclick = () => {
 };
 $('#btn-next').onclick = () => {
   if (G.index >= LEVELS.length - 1) {
-    playStory(['ending'], () => renderChapters());
+    playEnding();
     return;
   }
   loadLevel(G.index + 1);
@@ -1310,15 +1371,23 @@ soundBtn.onclick = () => {
   sound.setSfx(s.sfx);
   save.put();
   syncSoundBtn();
-$('#credit-music').textContent = MUSIC_URL
-  ? 'Music: generated with Eleven Music (ElevenLabs, elevenlabs.io).'
-  : 'Music: a slow generative pad written in code, under the live lake sounds.';
   toast(s.music && s.sfx ? 'Sound on' : s.sfx ? 'Music off' : 'All sound off', 1400);
 };
 syncSoundBtn();
+$('#credit-music').textContent = MUSIC_URL
+  ? 'Music: generated with Eleven Music (ElevenLabs, elevenlabs.io).'
+  : 'Music: written in code, a different turn of the same song for each chapter.';
 
 window.addEventListener('keydown', (e) => {
   if (!$('#screen-game').classList.contains('active')) return;
+  // while help is open, keys close it and never touch the puzzle underneath
+  if (!$('#help').classList.contains('hidden')) {
+    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      $('#help').classList.add('hidden');
+    }
+    return;
+  }
   if (e.key === ' ' || e.key === 'Enter') {
     if (document.activeElement && document.activeElement.tagName === 'BUTTON' && e.key === 'Enter') return;
     e.preventDefault();
@@ -1360,6 +1429,9 @@ window.__rw = {
   },
   loadLevel,
   sound,
+  scene,
+  show,
+  playEnding,
   Sound,
   place: placeBell,
   ring,

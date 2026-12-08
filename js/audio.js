@@ -27,6 +27,26 @@ const BELL_PARTIALS = [
   [4.07, 0.06, 0.4],
 ];
 
+const CHORDS = {
+  D: [146.83, 220.0, 293.66, 369.99],
+  Bm: [123.47, 185.0, 246.94, 293.66],
+  A: [110.0, 164.81, 220.0, 277.18],
+  G: [98.0, 146.83, 196.0, 246.94],
+};
+// celesta notes (D major pentatonic) as [seconds into the chord, Hz]
+const [D5, E5, F5, A5, B5, D6] = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
+const A4 = 440.0;
+const B4 = 493.88;
+const MOODS = {
+  title: { chords: ['D', 'Bm', 'G', 'A'], level: 0.03, phrases: [[[1, A4], [2.5, D5], [4, F5]], [[2, F5], [5, D5]], [[1, B4], [3, D5], [5.5, A5]], [[2, E5], [4.5, A4]]] },
+  'first-light': { chords: ['D', 'G', 'D', 'A'], level: 0.024, phrases: [[[2, F5], [5, A5]], [[3, B5]], [[2, A5], [4, F5]], [[4, E5]]] },
+  'owl-isles': { chords: ['Bm', 'G', 'Bm', 'A'], level: 0.022, phrases: [[[3, B4], [3.5, B4]], [], [[2, D5], [6, B4]], []] },
+  reedwater: { chords: ['G', 'D', 'A', 'Bm'], level: 0.022, phrases: [[[1, D5], [2, E5], [3, F5], [5, A5]], [[2, F5], [3, E5], [4, D5]], [[1, E5], [2, A4], [3, B4]], [[3, D5], [4, B4]]] },
+  'marens-bells': { chords: ['Bm', 'A', 'G', 'A'], level: 0.024, phrases: [[[2, D5], [3, F5], [5, E5]], [[2, A4]], [[1.5, B4], [4, D5]], [[3, E5], [5, A4]]] },
+  'great-lantern': { chords: ['D', 'A', 'Bm', 'G'], level: 0.026, pulse: true, phrases: [[[0, D5], [2, F5], [4, A5]], [[0, E5], [2, A5], [4, B5]], [[0, F5], [2, B5], [4, D6]], [[0, D5], [2, B4], [4, D5], [6, F5]]] },
+  dawn: { chords: ['D', 'G', 'A', 'D'], level: 0.034, phrases: [[[0.5, A5], [1.5, F5], [2.5, D6], [4, B5]], [[0.5, B5], [2, D6], [4, A5]], [[0.5, A5], [1.5, B5], [3, D6]], [[0.5, D6], [2, A5], [4, F5], [6, D5]]] },
+};
+
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -34,6 +54,8 @@ export class Sound {
     this.sfxOn = true;
     this.musicEl = null;
     this.padTimer = null;
+    this.moodName = 'title';
+    this.moods = [];
   }
 
   unlock() {
@@ -48,11 +70,12 @@ export class Sound {
 
   // Builds the mixer on any context. With { offlineDur } it targets an
   // OfflineAudioContext (used to render the gameplay video's soundtrack).
-  async init(ctx, { offlineDur = 0 } = {}) {
+  async init(ctx, { offlineDur = 0, moods = [] } = {}) {
     this.ctx = ctx;
     this.offlineDur = offlineDur;
+    this.moods = moods; // [{t, name}] for offline renders
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = 1.6;
     // gentle lake reverb from a generated impulse response
     this.verb = ctx.createConvolver();
     this.verb.buffer = this.makeImpulse(3.2, 2.6);
@@ -62,6 +85,8 @@ export class Sound {
     this.sfx.gain.value = this.sfxOn ? 1 : 0;
     this.musicBus = ctx.createGain();
     this.musicBus.gain.value = this.musicOn ? 1 : 0;
+    // the score steps back while the bells are ringing
+    this.ducker = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 3;
@@ -69,7 +94,8 @@ export class Sound {
     this.verb.connect(this.verbGain);
     this.verbGain.connect(comp);
     this.sfx.connect(comp);
-    this.musicBus.connect(comp);
+    this.musicBus.connect(this.ducker);
+    this.ducker.connect(comp);
     comp.connect(this.master);
     this.master.connect(ctx.destination);
     this.startWater();
@@ -162,18 +188,16 @@ export class Sound {
     this.startPad();
   }
 
+  // The score: slow chords with a quiet celesta line over them. Each chapter has
+  // its own progression and phrase, all in D major so it sits with the bells.
   startPad() {
-    const ctx = this.ctx;
-    const chords = [
-      [146.83, 220.0, 293.66, 369.99],
-      [123.47, 185.0, 246.94, 293.66],
-      [110.0, 164.81, 220.0, 277.18],
-      [130.81, 196.0, 261.63, 329.63],
-    ];
     let n = 0;
     const play = (at) => {
+      const ctx = this.ctx;
       const t = at ?? ctx.currentTime;
-      const chord = chords[n++ % chords.length];
+      const name = this.offlineDur ? this.moodAt(t) : this.moodName;
+      const mood = MOODS[name] || MOODS.title;
+      const chord = CHORDS[mood.chords[n % mood.chords.length]];
       chord.forEach((f, i) => {
         const o = ctx.createOscillator();
         o.type = i === 0 ? 'sine' : 'triangle';
@@ -193,6 +217,10 @@ export class Sound {
         o.start(t);
         o.stop(t + 10);
       });
+      const phrase = mood.phrases[n % mood.phrases.length];
+      for (const [off, f] of phrase) this.celesta(f, t + off, mood.level);
+      if (mood.pulse) for (let i = 0; i < 4; i++) this.heart(t + i * 2);
+      n++;
     };
     if (this.offlineDur) {
       for (let at = 0; at < this.offlineDur; at += 8) play(at);
@@ -200,6 +228,118 @@ export class Sound {
     }
     play();
     this.padTimer = setInterval(play, 8000);
+  }
+
+  moodAt(t) {
+    let name = 'title';
+    for (const m of this.moods) if (m.t <= t) name = m.name;
+    return name;
+  }
+
+  mood(name) {
+    this.moodName = name;
+  }
+
+  celesta(f, t, level = 0.03) {
+    const ctx = this.ctx;
+    for (const [mul, a, d] of [
+      [1, level, 2.8],
+      [2, level * 0.22, 1.2],
+    ]) {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = f * mul;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(a, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(this.musicBus);
+      g.connect(this.verb);
+      o.start(t);
+      o.stop(t + d + 0.1);
+    }
+  }
+
+  heart(t) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(82, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.connect(g);
+    g.connect(this.musicBus);
+    o.start(t);
+    o.stop(t + 0.6);
+  }
+
+  duck(seconds, when = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + when;
+    const g = this.ducker.gain;
+    g.setTargetAtTime(0.4, t, 0.08);
+    g.setTargetAtTime(1, t + seconds, 0.7);
+  }
+
+  // Maren's theme: a few warm, low notes whenever she speaks.
+  maren(when = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + when + 0.35;
+    [
+      [0, 293.66, 0.9],
+      [0.55, 369.99, 0.9],
+      [1.1, 329.63, 0.7],
+      [1.6, 220.0, 2.2],
+    ].forEach(([off, f, d]) => {
+      const t = t0 + off;
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 5;
+      const vg = ctx.createGain();
+      vg.gain.value = f * 0.006;
+      vib.connect(vg);
+      vg.connect(o.frequency);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1100;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.14);
+      g.gain.linearRampToValueAtTime(0.0001, t + d);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfx);
+      o.start(t);
+      vib.start(t);
+      o.stop(t + d + 0.1);
+      vib.stop(t + d + 0.1);
+    });
+  }
+
+  // Dawn: the seven bells climb, then ring together as the boats come in.
+  dawn(when = 0) {
+    if (!this.ctx) return;
+    [7, 6, 5, 4, 3, 2, 1].forEach((k, i) => this.bell(k, when + 0.6 + i * 0.5, 0.26));
+    [
+      [4.8, [7, 5, 4]],
+      [8.4, [6, 4, 2]],
+      [12.0, [7, 5, 2]],
+      [16.8, [7, 4, 1]],
+    ].forEach(([at, ks]) => {
+      ks.forEach((k, i) => this.bell(k, when + at + i * 0.06, 0.24));
+      this.glass(ks, when + at + 0.3);
+    });
   }
 
   setMusic(on) {
