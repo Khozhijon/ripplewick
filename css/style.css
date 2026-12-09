@@ -238,3 +238,6 @@ html, body {
   #help .legend { grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 6px; }
   #help .keys { margin: 4px 0 6px; }
 }
+#ending-tally { font: italic 400 15px/1.4 var(--serif); color: #cdd6f2; margin: 4px 0 12px; text-align: center; }
+#ending-tally.hidden { visibility: hidden; }
+.actions .btn { min-height: 44px; }

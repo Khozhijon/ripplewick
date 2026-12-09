@@ -159,8 +159,10 @@ function loadLevel(i, { story = true } = {}) {
   const said = LEVEL_LINES[def.id];
   const fresh = said && !save.get().seenStory[`line:${def.id}`];
   if (fresh) {
-    save.get().seenStory[`line:${def.id}`] = true;
-    save.put();
+    if (sound.ctx) {
+      save.get().seenStory[`line:${def.id}`] = true;
+      save.put();
+    }
     sound.voice(said.key, 0.4);
     scene.react('speak');
   }
@@ -172,7 +174,7 @@ function loadLevel(i, { story = true } = {}) {
     sound.voice('first-light');
     scene.react('speak');
   }
-  location.hash = def.id;
+  history.replaceState(null, '', '#' + def.id);
 }
 
 let toastTimer = 0;
@@ -293,7 +295,12 @@ function placeBell(trayIdx, x, y) {
   return true;
 }
 
+function dropRingTip() {
+  if ($('#toast').textContent.startsWith('Now press')) toast('');
+}
+
 function removeBell(b) {
+  dropRingTip();
   snapshot();
   G.placed = G.placed.filter((p) => p !== b);
   G.tray[b.tray].placed = null;
@@ -313,6 +320,7 @@ function clearRing() {
 
 function undo() {
   if (!G.undo.length || (G.ring && !G.ring.done)) return;
+  dropRingTip();
   const s = JSON.parse(G.undo.pop());
   G.placed = s.placed;
   s.tray.forEach((p, i) => (G.tray[i].placed = p));
@@ -325,6 +333,7 @@ function undo() {
 
 function resetBells() {
   if (!G.placed.length || (G.ring && !G.ring.done)) return;
+  dropRingTip();
   snapshot();
   G.placed = [];
   G.tray.forEach((t) => (t.placed = null));
@@ -486,7 +495,12 @@ function explain(ev) {
   if (!l.arrivals.length) return `A lantern heard nothing at all. It needs ${need} on the same beat.`;
   if (l.arrivals.length < l.need) return `A lantern heard only ${l.arrivals.length === 1 ? 'one ripple' : 'two ripples'}. It needs ${need} on the same beat.`;
   const beats = [...new Set(l.arrivals.map((a) => a.beat))].sort((a, b) => a - b);
-  return `A lantern heard ripples on beats ${beats.join(', ')}. ${l.need === 3 ? 'Three' : 'Two'} of them must arrive together.`;
+  let gap = '';
+  if (l.need === 2 && beats.length > 1) {
+    const g = Math.min(...beats.slice(1).map((b, i) => b - beats[i]));
+    gap = ` The nearest two are ${g} beat${g > 1 ? 's' : ''} apart: move a bell so they match.`;
+  }
+  return `A lantern heard ripples on beats ${beats.join(', ')}. ${l.need === 3 ? 'Three' : 'Two'} of them must arrive together.${gap}`;
 }
 
 // ---------- input ----------
@@ -506,6 +520,14 @@ function trayDown(e, i) {
   window.addEventListener('pointermove', dragMove);
   window.addEventListener('pointerup', dragUp, { once: true });
 }
+
+// a drag cut short by the system (call, edge swipe) must not leave a stuck bell
+window.addEventListener('pointercancel', () => {
+  window.removeEventListener('pointermove', dragMove);
+  window.removeEventListener('pointerup', dragUp);
+  G.drag = null;
+  downAt = null;
+});
 
 canvas.addEventListener('pointerdown', (e) => {
   sound.unlock();
@@ -1447,7 +1469,17 @@ function playEnding() {
       while (lines.children.length > 2) lines.firstChild.remove();
     }, at[i] * 1000),
   );
-  endingTimers.push(setTimeout(() => back.classList.remove('hidden'), 6000));
+  const lit = LEVELS.filter((l) => save.get().done[l.id]).length;
+  const clean = LEVELS.filter((l) => save.get().done[l.id] && save.get().done[l.id].hints === 0).length;
+  let tally = $('#ending-tally');
+  if (!tally) {
+    tally = document.createElement('p');
+    tally.id = 'ending-tally';
+    back.parentNode.insertBefore(tally, back);
+  }
+  tally.textContent = `${lit} lakes lit, ${clean} without a hint.`;
+  tally.classList.add('hidden');
+  endingTimers.push(setTimeout(() => { tally.classList.remove('hidden'); back.classList.remove('hidden'); }, 6000));
 }
 
 // ---------- chapters ----------
